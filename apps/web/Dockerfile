@@ -2,7 +2,7 @@
 # Image du front (build statique servi par nginx), construite depuis la racine du monorepo :
 #   docker build -f apps/web/Dockerfile .
 
-FROM node:24-alpine AS build
+FROM node:24-trixie-slim AS build
 ENV COREPACK_ENABLE_DOWNLOAD_PROMPT=0
 RUN corepack enable
 WORKDIR /repo
@@ -20,7 +20,11 @@ COPY apps/web apps/web
 RUN pnpm --filter @quizlet/web build
 
 # nginx sans privilèges (utilisateur non root, écoute sur 8080).
-FROM nginxinc/nginx-unprivileged:1.29-alpine
+FROM nginxinc/nginx-unprivileged:1.31-alpine-slim
+# Correctifs Alpine publiés après l'image de base (rafraîchis avec `build --pull --no-cache`).
+USER root
+RUN apk upgrade --no-cache
+USER nginx
 COPY apps/web/nginx.conf /etc/nginx/conf.d/default.conf
 COPY --from=build /repo/apps/web/dist /usr/share/nginx/html
 EXPOSE 8080

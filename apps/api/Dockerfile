@@ -3,7 +3,7 @@
 #   docker build -f apps/api/Dockerfile .
 # Images de base multi-architectures : le build fonctionne nativement sur le serveur ARM64.
 
-FROM node:24-alpine AS build
+FROM node:24-trixie-slim AS build
 ENV COREPACK_ENABLE_DOWNLOAD_PROMPT=0
 RUN corepack enable
 WORKDIR /repo
@@ -20,7 +20,7 @@ COPY apps/api apps/api
 RUN pnpm --filter @quizlet/api build
 
 # Exécution : un bundle autonome (dépendances incluses par tsdown) et les migrations SQL.
-FROM node:24-alpine
+FROM node:24-trixie-slim
 # NODE_ENV figé à production : le mode DEV_AUTH_* est alors refusé au démarrage.
 ENV NODE_ENV=production \
     HOST=0.0.0.0 \
