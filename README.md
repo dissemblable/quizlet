@@ -1,480 +1,472 @@
 # Quizlet
 
-Application de flashcards auto-hébergée, inspirée de Quizlet, qui tourne derrière le SSO Authelia
-existant. Elle n'a ni inscription ni mot de passe : l'identité vient du reverse proxy (nginx +
-Authelia, en forward-auth).
+A self-hosted flashcard app inspired by Quizlet, running behind an existing Authelia SSO. It has no
+sign-up and no passwords: identity comes from the reverse proxy (nginx + Authelia, forward-auth).
 
-## Fonctionnalités
+The UI and the in-app messages are in French.
 
-- **Identité SSO** : nom et email venus d'Authelia, affichés dans l'en-tête, avec déconnexion vers
-  le portail Authelia.
-- **Sets de cartes** : titre, description facultative, visibilité privée ou publique, tags. Un
-  éditeur sur une seule page permet d'ajouter, modifier, supprimer et réordonner les cartes.
-- **Bibliothèque** : mes sets et leur nombre de cartes, paginés, filtrés par dossier (« Tous »,
-  « Sans dossier » ou un dossier) et par tags, avec recherche.
-- **Répétition espacée** (V2) : « Révision du jour » (lien « Révision » avec compteur dans
-  l'en-tête, bandeau sur l'accueil) et « Répétition espacée » sur chaque set. La carte se retourne
-  avec Espace, et quatre notes (À revoir, Difficile, Bien, Facile, touches 1 à 4) affichent chacune
-  l'intervalle prévu. Voir [Répétition espacée (FSRS)](#répétition-espacée-fsrs).
-- **Paramètres** (V2, menu utilisateur) : nouvelles cartes par jour (20 par défaut), révisions par
-  jour (200), fuseau horaire (`Europe/Paris` par défaut, puis celui du navigateur, enregistré
-  automatiquement à la première visite) et rétention cible FSRS (0,9).
-- **Recherche globale** (V2) : Ctrl+K (Cmd+K sur Mac) depuis n'importe quelle page cherche dans le
-  titre, la description, les tags et le contenu des cartes de mes sets.
-- **Import CSV / copier-coller** (V2) : depuis « Nouveau set » ou un set existant (« Importer des
-  cartes »). Voir [Import de cartes](#import-de-cartes).
-- **Mode écrit** (V2) : le terme (ou la définition, ou l'un ou l'autre au hasard) est affiché, on
-  tape la réponse. Correction tolérante, bouton « J'avais raison » après une erreur, mélange en
-  option, limitation possible aux cartes à revoir aujourd'hui (lues dans la planification FSRS,
-  sans la modifier), et récapitulatif avec le score et les erreurs.
-- **Dossiers et tags** (V2) : dossiers à plat (un seul niveau) créés, renommés et supprimés depuis
-  la bibliothèque, où le menu de chaque set permet de le ranger. Tags propres à chaque utilisateur,
-  créés à la volée dans l'éditeur (10 par set au plus) et supprimables depuis la bibliothèque.
-  Supprimer un dossier ne supprime pas ses sets ; supprimer un tag le retire des sets.
-- **Flashcards** : carte qui se retourne, précédent/suivant, mélange, raccourcis clavier, barre de
-  progression, « Je sais » / « À revoir » et récapitulatif de fin.
-- **Quiz** : questions à choix multiples générées à partir des cartes (la bonne définition et trois
-  distracteurs), puis score final et erreurs à revoir.
-- **Sets publics** : consultables et étudiables via leur lien par tout utilisateur authentifié,
-  duplicables dans sa propre bibliothèque. Seul leur auteur peut les modifier.
+## Features
 
-Interface en français, responsive (pensée d'abord pour le mobile), thème clair ou sombre, et
-navigation au clavier. La touche `?` (ou l'icône clavier de l'en-tête) affiche l'aide de tous les
-raccourcis.
+- **SSO identity**: name and email come from Authelia and are shown in the header, with a sign-out
+  that goes to the Authelia portal.
+- **Card sets**: title, optional description, private or public visibility, tags. A single-page
+  editor lets you add, edit, delete and reorder cards.
+- **Library**: my sets and their card counts, paginated, filtered by folder ("All", "No folder" or a
+  folder) and by tags, with search.
+- **Spaced repetition** (V2): "Daily review" (a "Review" link with a counter in the header, a banner
+  on the home page) and "Spaced repetition" on each set. The card flips with Space, and four grades
+  (Again, Hard, Good, Easy, keys 1 to 4) each show the planned interval. See
+  [Spaced repetition (FSRS)](#spaced-repetition-fsrs).
+- **Settings** (V2, user menu): new cards per day (20 by default), reviews per day (200), time zone
+  (`Europe/Paris` by default, then the browser's, saved automatically on the first visit) and FSRS
+  target retention (0.9).
+- **Global search** (V2): Ctrl+K (Cmd+K on Mac) from any page searches the title, description, tags
+  and card content of my sets.
+- **CSV / paste import** (V2): from "New set" or from an existing set ("Import cards"). See
+  [Card import](#card-import).
+- **Write mode** (V2): the term (or the definition, or either one at random) is shown and you type
+  the answer. Tolerant grading, an "I was right" button after a mistake, optional shuffle, an option
+  to limit it to cards due today (read from the FSRS schedule without changing it), and a summary
+  with the score and the mistakes.
+- **Folders and tags** (V2): flat folders (a single level) created, renamed and deleted from the
+  library, where each set's menu lets you file it. Tags are per user, created on the fly in the
+  editor (10 per set at most) and deletable from the library. Deleting a folder does not delete its
+  sets; deleting a tag removes it from the sets.
+- **Flashcards**: flipping card, previous/next, shuffle, keyboard shortcuts, progress bar, "I know"
+  / "Review again" and an end-of-session summary.
+- **Quiz**: multiple-choice questions generated from the cards (the right definition and three
+  distractors), then a final score and the mistakes to review.
+- **Public sets**: viewable and studyable through their link by any authenticated user, and
+  duplicable into one's own library. Only their author can edit them.
 
-## Prérequis
+The UI is responsive (mobile-first), has a light and a dark theme, and supports keyboard navigation.
+The `?` key (or the keyboard icon in the header) shows the help for all shortcuts.
 
-- Node.js 24 (voir `.nvmrc`)
-- pnpm 10 (`corepack enable`, ou une installation globale)
-- Docker, pour PostgreSQL en local
+## Requirements
 
-## Démarrage rapide
+- Node.js 24 (see `.nvmrc`)
+- pnpm 10 (`corepack enable`, or a global install)
+- Docker, for PostgreSQL in local development
+
+## Quick start
 
 ```bash
-docker compose up -d db     # PostgreSQL 17 sur 127.0.0.1:5433 (bases quizlet et quizlet_test)
+docker compose up -d db     # PostgreSQL 17 on 127.0.0.1:5433 (databases quizlet and quizlet_test)
 pnpm install
-pnpm db:migrate             # applique les migrations versionnées (apps/api/drizzle)
-pnpm db:seed                # facultatif : « demo », 3 sets, dossiers, tags, révisions en cours
-pnpm dev                    # front sur http://localhost:5180, API sur http://127.0.0.1:3000
+pnpm db:migrate             # applies the versioned migrations (apps/api/drizzle)
+pnpm db:seed                # optional: "demo", 3 sets, folders, tags, reviews in progress
+pnpm dev                    # front on http://localhost:5180, API on http://127.0.0.1:3000
 ```
 
-Aucun fichier d'environnement n'est à copier : les valeurs de développement (sans secret) sont
-versionnées dans `apps/api/.env.development`. En local, l'authentification est factice : vous êtes
-l'utilisateur `demo` (« Utilisateur Démo »), le même que celui créé par `pnpm db:seed`.
+No environment file needs to be copied: the development values (no secrets) are versioned in
+`apps/api/.env.development`. Locally, authentication is fake: you are the `demo` user
+("Utilisateur Démo"), the same one `pnpm db:seed` creates.
 
-## Structure du monorepo
+## Monorepo structure
 
 ```
 apps/
-  api/                      API Hono (Node, @hono/node-server)
-    drizzle/                migrations SQL versionnées (générées par drizzle-kit)
-    src/app.ts              assemblage des middlewares et routes, export du type AppType
-    src/env.ts              configuration validée par Zod (refus de démarrer si invalide)
-    src/middleware/         identité SSO, proxys de confiance, garde CSRF
+  api/                      Hono API (Node, @hono/node-server)
+    drizzle/                versioned SQL migrations (generated by drizzle-kit)
+    src/app.ts              middleware and route assembly, exports the AppType type
+    src/env.ts              configuration validated by Zod (refuses to start if invalid)
+    src/middleware/         SSO identity, trusted proxies, CSRF guard
     src/routes/             /api/me, /sets (CRUD, import, quiz…), /folders, /tags, /review, /settings,
-                            /mobile (relais OAuth de l'app Android, routes/mobile.ts)
-    src/services/           accès aux données et contrôles de propriété
-    src/domain/             logique pure : permissions, génération du quiz, planification FSRS,
-                            heure des notes (grading.ts)
-    src/db/                 schéma Drizzle, client, migrations, seed
+                            /mobile (OAuth relay for the Android app, routes/mobile.ts)
+    src/services/           data access and ownership checks
+    src/domain/             pure logic: permissions, quiz generation, FSRS scheduling,
+                            grading time (grading.ts)
+    src/db/                 Drizzle schema, client, migrations, seed
     Dockerfile
-  web/                      Front Vite + React 19 + React Router + TanStack Query
-    src/pages/              bibliothèque, set, éditeur, import, flashcards, quiz, mode écrit,
-                            révision, paramètres
-    src/components/         mise en page, composants métier, ui/ (shadcn/ui)
-    src/lib/                client API, requêtes, thème (la logique pure est dans packages/shared)
-    nginx.conf, Dockerfile  image statique de production
-  mobile/                   App Android (Expo SDK 58, React Native), mêmes fonctionnalités que le
-                            web, plus hors-ligne et rappel quotidien : voir « App mobile » et
-                            docs/app-mobile.md (conception et décisions)
-    src/app/                routes Expo Router (4 onglets : Bibliothèque, Révision, Recherche, Compte)
-    src/{ui,auth,offline,notifications,lib,features}/   composants, OIDC, cache hors ligne, rappels
+  web/                      Vite + React 19 + React Router + TanStack Query front end
+    src/pages/              library, set, editor, import, flashcards, quiz, write mode,
+                            review, settings
+    src/components/         layout, domain components, ui/ (shadcn/ui)
+    src/lib/                API client, queries, theme (pure logic lives in packages/shared)
+    nginx.conf, Dockerfile  static production image
+  mobile/                   Android app (Expo SDK 58, React Native), same features as the
+                            web, plus offline mode and a daily reminder: see "Mobile app" and
+                            docs/app-mobile.md (design and decisions)
+    src/app/                Expo Router routes (4 tabs: Library, Review, Search, Account)
+    src/{ui,auth,offline,notifications,lib,features}/   components, OIDC, offline cache, reminders
 packages/
-  shared/                   schémas Zod, limites, messages, utilitaires (mélange, quiz, import CSV)
-                            et logique pure commune au web et au mobile (reducers flashcards, quiz,
-                            révision et mode écrit, formulaire de set, formats, erreurs client)
-docker/                     initialisation du Postgres de dev, script de sauvegarde (backup/)
-docker-compose.yml          Postgres de dev, et outil de sauvegarde local (profil tools)
-docker-compose.prod.yml     production derrière Authelia, sauvegardes comprises
+  shared/                   Zod schemas, limits, messages, utilities (shuffle, quiz, CSV import)
+                            and pure logic shared by web and mobile (flashcards, quiz, review
+                            and write-mode reducers, set form, formats, client errors)
+docker/                     dev Postgres initialisation, backup script (backup/)
+docker-compose.yml          dev Postgres, and a local backup tool (tools profile)
+docker-compose.prod.yml     production behind Authelia, backups included
 ```
 
-- **pnpm workspaces** et **Turborepo** orchestrent `dev`, `build`, `lint`, `typecheck` et `test`.
-- **TypeScript strict** partout. La config de base est `tsconfig.base.json`.
-- Le front appelle l'API avec le client RPC de Hono (`hc<AppType>`). Le type `AppType` est importé
-  directement depuis `@quizlet/api`, sans aucune duplication de types.
+- **pnpm workspaces** and **Turborepo** orchestrate `dev`, `build`, `lint`, `typecheck` and `test`.
+- **Strict TypeScript** everywhere. The base config is `tsconfig.base.json`.
+- The front end calls the API with Hono's RPC client (`hc<AppType>`). The `AppType` type is imported
+  directly from `@quizlet/api`, with no type duplication.
 
-## App mobile (Android)
+## Mobile app (Android)
 
-`apps/mobile` est une app Expo (SDK 58, Hermes) réservée à Android. Elle offre les mêmes
-fonctionnalités que le web (bibliothèque, dossiers et tags, éditeur, import, flashcards, quiz, mode
-écrit, révision FSRS, paramètres) et ajoute la **révision hors ligne** (les notes données sans réseau
-sont rejouées dans l'ordre à la reconnexion) et un **rappel quotidien** local. L'authentification
-passe par Authelia (voir « Authentification mobile »).
+`apps/mobile` is an Android-only Expo app (SDK 58, Hermes). It offers the same features as the web
+(library, folders and tags, editor, import, flashcards, quiz, write mode, FSRS review, settings) and
+adds **offline review** (grades given without a network are replayed in order on reconnection) and
+a local **daily reminder**. Authentication goes through Authelia (see "Mobile authentication").
 
 ```bash
 cd apps/mobile
-cp .env.example .env            # puis renseigner l'URL de l'app, celle d'Authelia et le client OIDC
-pnpm test                       # logique pure (Vitest) ; pnpm typecheck && pnpm lint à la racine
-npx expo prebuild --platform android && npx expo run:android   # dev-client sur un téléphone en USB
-pnpm start                      # Metro pour le dev-client
-cd android && ./gradlew assembleRelease                        # APK installable
+cp .env.example .env            # then fill in the app URL, the Authelia URL and the OIDC client
+pnpm test                       # pure logic (Vitest); pnpm typecheck && pnpm lint at the root
+npx expo prebuild --platform android && npx expo run:android   # dev client on a phone over USB
+pnpm start                      # Metro for the dev client
+cd android && ./gradlew assembleRelease                        # installable APK
 ```
 
-Prérequis du build natif : JDK 17, Android SDK (licences acceptées), `ANDROID_HOME`, et sous Windows
-les chemins longs activés (`LongPathsEnabled`). Le dossier `android/` est généré et ignoré par git.
-L'app n'est pas utilisable avec Expo Go (schéma `quizlet://` et modules natifs). Le relais OAuth
-`POST /api/mobile/callback` doit être déployé côté API avant la première connexion.
+Native build requirements: JDK 17, the Android SDK (licences accepted), `ANDROID_HOME`, and on
+Windows long paths enabled (`LongPathsEnabled`). The `android/` folder is generated and ignored by
+git. The app does not work with Expo Go (`quizlet://` scheme and native modules). The OAuth relay
+`POST /api/mobile/callback` must be deployed on the API side before the first sign-in.
 
-## Scripts (à la racine)
+## Scripts (at the root)
 
-| Script | Rôle |
+| Script | Purpose |
 |---|---|
-| `pnpm dev` | Lance le front et l'API en mode watch |
-| `pnpm build` | Bundle de l'API (tsdown) et build statique du front (Vite) |
-| `pnpm lint` | Biome : lint et vérification du formatage |
-| `pnpm format` | Biome : formatage et corrections automatiques |
-| `pnpm typecheck` | `tsc --noEmit` dans chaque package |
-| `pnpm test` | Vitest dans chaque package (l'API a besoin du Postgres de dev) |
-| `pnpm db:generate` | Génère une migration SQL à partir de `apps/api/src/db/schema.ts` |
-| `pnpm db:migrate` | Applique les migrations en attente |
-| `pnpm db:seed` | Recrée l'utilisateur de démo, ses dossiers, tags, sets et une progression de révision (refusé si `NODE_ENV=production`) |
-| `pnpm db:backup` | Sauvegarde la base de dev dans `./backups` (même script qu'en production, via Docker) |
-| `pnpm db:verify <fichier>` | Restaure une sauvegarde dans une base temporaire et l'inspecte |
-| `pnpm db:restore <fichier>` | Remplace le contenu de la base de dev par la sauvegarde (confirmation demandée) |
+| `pnpm dev` | Runs the front end and the API in watch mode |
+| `pnpm build` | API bundle (tsdown) and static front-end build (Vite) |
+| `pnpm lint` | Biome: lint and formatting check |
+| `pnpm format` | Biome: formatting and automatic fixes |
+| `pnpm typecheck` | `tsc --noEmit` in each package |
+| `pnpm test` | Vitest in each package (the API needs the dev Postgres) |
+| `pnpm db:generate` | Generates a SQL migration from `apps/api/src/db/schema.ts` |
+| `pnpm db:migrate` | Applies pending migrations |
+| `pnpm db:seed` | Recreates the demo user, their folders, tags, sets and some review progress (refused if `NODE_ENV=production`) |
+| `pnpm db:backup` | Backs up the dev database into `./backups` (same script as in production, through Docker) |
+| `pnpm db:verify <file>` | Restores a backup into a temporary database and inspects it |
+| `pnpm db:restore <file>` | Replaces the dev database contents with the backup (asks for confirmation) |
 
-## Base de données
+## Database
 
-- PostgreSQL 17 avec **Drizzle ORM** (driver `postgres`). Toutes les requêtes passent par Drizzle :
-  aucune requête SQL n'est construite par concaténation.
-- Le schéma est dans `apps/api/src/db/schema.ts`. Pour le faire évoluer : modifier le schéma, lancer
-  `pnpm db:generate`, relire le SQL généré dans `apps/api/drizzle/`, puis le committer.
-- Les migrations sont appliquées par `pnpm db:migrate`, ou au démarrage de l'API si
-  `MIGRATE_ON_START=true` (c'est le cas en production).
-- Les tests de l'API tournent contre la vraie base `quizlet_test`. Elle est créée automatiquement si
-  besoin, ses tables sont vidées avant chaque test, et les fichiers de test s'exécutent en série.
-  Par sécurité, les tests refusent toute base dont le nom ne finit pas par `_test`.
+- PostgreSQL 17 with **Drizzle ORM** (`postgres` driver). All queries go through Drizzle: no SQL is
+  built by concatenation.
+- The schema is in `apps/api/src/db/schema.ts`. To change it: edit the schema, run
+  `pnpm db:generate`, review the generated SQL in `apps/api/drizzle/`, then commit it.
+- Migrations are applied by `pnpm db:migrate`, or when the API starts if `MIGRATE_ON_START=true`
+  (the case in production).
+- API tests run against the real `quizlet_test` database. It is created automatically if needed,
+  its tables are emptied before each test, and test files run serially. As a safety measure, the
+  tests refuse any database whose name does not end in `_test`.
 
-| Table | Contenu |
+| Table | Contents |
 |---|---|
-| `users` | Utilisateurs vus par le SSO. `username` (= `Remote-User`) est l'identifiant stable |
-| `sets` | Sets de cartes : titre, description, visibilité (`private` / `public`), propriétaire, dossier |
-| `cards` | Cartes d'un set : terme, définition, position |
-| `folders` | Dossiers d'un utilisateur, à plat (un seul niveau) |
-| `tags`, `set_tags` | Tags d'un utilisateur (nom unique sans tenir compte de la casse) et leurs sets |
-| `card_reviews` | Progression FSRS par utilisateur et par carte (échéance, stabilité, difficulté, état…) |
-| `review_logs` | Historique des révisions, conservé pour de futures statistiques |
-| `user_settings` | Paramètres de révision (fuseau horaire, limites quotidiennes, rétention cible) |
+| `users` | Users seen by the SSO. `username` (= `Remote-User`) is the stable identifier |
+| `sets` | Card sets: title, description, visibility (`private` / `public`), owner, folder |
+| `cards` | Cards of a set: term, definition, position |
+| `folders` | A user's folders, flat (a single level) |
+| `tags`, `set_tags` | A user's tags (name unique, case-insensitive) and their sets |
+| `card_reviews` | FSRS progress per user and per card (due date, stability, difficulty, state…) |
+| `review_logs` | Review history, kept for future statistics |
+| `user_settings` | Review settings (time zone, daily limits, target retention) |
 
-Les identifiants sont des UUID. Supprimer un utilisateur, un set ou une carte supprime ce qui en
-dépend (progression comprise). Supprimer un dossier ne supprime pas ses sets : ils repassent
-« sans dossier ».
+Identifiers are UUIDs. Deleting a user, a set or a card deletes whatever depends on it (progress
+included). Deleting a folder does not delete its sets: they go back to "no folder".
 
-Les migrations sont uniquement additives : `0001_v2` ajoute les tables de la V2 sans toucher aux
-données de la V1, ce que vérifie `src/db/migrate.test.ts` (une base V1 avec des données, puis la
-suite des migrations). Elle active aussi l'extension `pg_trgm`, qui indexe la recherche.
+Migrations are strictly additive: `0001_v2` adds the V2 tables without touching V1 data, which
+`src/db/migrate.test.ts` checks (a V1 database with data, then the following migrations). It also
+enables the `pg_trgm` extension, which indexes the search.
 
 ## API
 
-Toutes les routes sont sous `/api`, en JSON. Les erreurs ont la forme
-`{ "error": { "code": "NOT_FOUND", "message": "Set introuvable." } }`, avec des messages en français.
+All routes are under `/api`, in JSON. Errors have the shape
+`{ "error": { "code": "NOT_FOUND", "message": "Set introuvable." } }`, with messages in French.
 
-| Route | Accès |
+| Route | Access |
 |---|---|
-| `GET /health` | Sans identité (healthcheck Docker) |
-| `GET /me` | Utilisateur courant et `logoutUrl` |
-| `GET /sets?q=&folder=&tags=&page=` | Ma bibliothèque, 24 sets par page : `{ sets, total, page, pageSize }`. `q` cherche dans le titre, la description, les tags et les cartes ; `folder` vaut un identifiant ou `none` ; `tags` liste des identifiants séparés par des virgules |
-| `POST /sets` | Crée un set (titre, description, visibilité, cartes ordonnées, tags facultatifs) |
-| `GET /sets/:id` | Auteur, ou n'importe quel utilisateur si le set est public |
-| `PUT /sets/:id` | Auteur seul : remplace métadonnées et cartes en une transaction (tags remplacés s'ils sont fournis) |
-| `DELETE /sets/:id` | Auteur seul |
-| `PUT /sets/:id/folder` | Auteur seul : `{ folderId }` range le set dans l'un de ses dossiers, `null` l'en sort |
-| `POST /sets/:id/duplicate` | Quiconque peut lire le set : crée une copie privée « … (copie) » |
-| `GET /sets/:id/quiz` | Quiconque peut lire le set : un QCM par carte (422 s'il a moins de 4 définitions différentes) |
-| `POST /sets/import` | Crée un set privé `{ title }` à partir de `{ text, separators: { term, card } }` : `{ set, imported, skipped }` |
-| `POST /sets/:id/import` | Auteur seul (404 / 403 sinon) : ajoute les cartes importées à la fin du set |
-| `GET /review/summary` | Compteurs du jour : `{ due, new }` (cartes dues et nouvelles cartes, limites appliquées) |
-| `GET /review/queue?setId=` | File de révision du jour, avec l'échéance prévue pour chaque note. `setId` : un set visible (404 sinon) |
-| `GET /review/due?setId=` | Cartes d'un set visible déjà commencées et dues aujourd'hui (option « à revoir » du mode écrit) |
-| `POST /review/cards/:cardId` | Note une carte d'un set visible (404 sinon) : `{ rating: 1..4, reviewedAt? }` → `{ state, due, requeue, card, ignored }`. `reviewedAt` (ISO 8601 en UTC avec le « Z », facultatif) date la note : l'app mobile l'envoie pour ses notes prises hors ligne. Il est borné (5 minutes dans le futur, 30 jours dans le passé) et `ignored: true` signale une note non appliquée (périmée, rejouée ou plus ancienne que la dernière révision), sans rien écrire : voir [Répétition espacée](#répétition-espacée-fsrs). Le web n'envoie pas `reviewedAt` et n'a jamais de note ignorée |
-| `POST /mobile/callback` | Relais du `form_post` d'Authelia vers l'app mobile : lit `code`, `state`, `iss`, `error` et `error_description` (formulaire) et répond par un **302** vers `quizlet://callback?…`. Après `identity`, avec une exception CSRF limitée à ce chemin : voir [Authentification mobile](#authentification-mobile-bearer-via-authelia) |
-| `GET /settings`, `PUT /settings` | Mes paramètres de révision (fuseau, limites quotidiennes, rétention cible) |
-| `GET /folders`, `POST /folders` | Mes dossiers (avec leur nombre de sets) ; création |
-| `PATCH /folders/:id`, `DELETE /folders/:id` | Propriétaire seul (404 sinon) : renommage, suppression |
-| `GET /tags`, `DELETE /tags/:id` | Mes tags (avec leur nombre de sets) ; suppression par le propriétaire seul (404 sinon) |
+| `GET /health` | No identity (Docker healthcheck) |
+| `GET /me` | Current user and `logoutUrl` |
+| `GET /sets?q=&folder=&tags=&page=` | My library, 24 sets per page: `{ sets, total, page, pageSize }`. `q` searches the title, description, tags and cards; `folder` is an identifier or `none`; `tags` is a comma-separated list of identifiers |
+| `POST /sets` | Creates a set (title, description, visibility, ordered cards, optional tags) |
+| `GET /sets/:id` | Author, or any user if the set is public |
+| `PUT /sets/:id` | Author only: replaces metadata and cards in one transaction (tags replaced if provided) |
+| `DELETE /sets/:id` | Author only |
+| `PUT /sets/:id/folder` | Author only: `{ folderId }` files the set in one of their folders, `null` takes it out |
+| `POST /sets/:id/duplicate` | Anyone who can read the set: creates a private copy "… (copie)" |
+| `GET /sets/:id/quiz` | Anyone who can read the set: one multiple-choice question per card (422 if it has fewer than 4 distinct definitions) |
+| `POST /sets/import` | Creates a private set `{ title }` from `{ text, separators: { term, card } }`: `{ set, imported, skipped }` |
+| `POST /sets/:id/import` | Author only (404 / 403 otherwise): appends the imported cards at the end of the set |
+| `GET /review/summary` | Today's counters: `{ due, new }` (due and new cards, limits applied) |
+| `GET /review/queue?setId=` | Today's review queue, with the planned due date for each grade. `setId`: a visible set (404 otherwise) |
+| `GET /review/due?setId=` | Cards of a visible set already started and due today (the "to review" option of write mode) |
+| `POST /review/cards/:cardId` | Grades a card of a visible set (404 otherwise): `{ rating: 1..4, reviewedAt? }` → `{ state, due, requeue, card, ignored }`. `reviewedAt` (ISO 8601 in UTC with the "Z", optional) dates the grade: the mobile app sends it for grades taken offline. It is bounded (5 minutes in the future, 30 days in the past) and `ignored: true` flags a grade that was not applied (stale, replayed or older than the last review), with nothing written: see [Spaced repetition](#spaced-repetition-fsrs). The web never sends `reviewedAt` and never has an ignored grade |
+| `POST /mobile/callback` | Relays Authelia's `form_post` to the mobile app: reads `code`, `state`, `iss`, `error` and `error_description` (form) and answers with a **302** to `quizlet://callback?…`. Runs after `identity`, with a CSRF exception limited to this path: see [Mobile authentication](#mobile-authentication-bearer-via-authelia) |
+| `GET /settings`, `PUT /settings` | My review settings (time zone, daily limits, target retention) |
+| `GET /folders`, `POST /folders` | My folders (with their set count); creation |
+| `PATCH /folders/:id`, `DELETE /folders/:id` | Owner only (404 otherwise): rename, delete |
+| `GET /tags`, `DELETE /tags/:id` | My tags (with their set count); deletion by the owner only (404 otherwise) |
 
-Règles d'accès, vérifiées côté serveur dans `apps/api/src/services/sets.ts` :
+Access rules, enforced server-side in `apps/api/src/services/sets.ts`:
 
-- Un set privé est **introuvable (404)** pour tout autre utilisateur que son auteur. On répond 404
-  plutôt que 403 pour ne pas révéler qu'il existe.
-- Un set public est lisible et duplicable par tout utilisateur authentifié. Le modifier ou le
-  supprimer est **interdit (403)** à tout autre que son auteur.
-- `PUT` conserve l'identifiant des cartes qui appartiennent déjà au set : elles sont modifiées sur
-  place, si bien que leur progression de révision est conservée. Un identifiant inconnu, ou celui
-  d'une carte d'un autre set, est ignoré : la carte est créée comme nouvelle. Une carte d'un autre
-  set n'est donc jamais modifiée.
-- Dossiers et tags appartiennent à un utilisateur : ceux d'un autre sont introuvables (404). Le
-  dossier et les tags d'un set public ne sont jamais renvoyés à un autre lecteur que son auteur.
+- A private set is **not found (404)** for any user other than its author. We answer 404 rather than
+  403 so as not to reveal that it exists.
+- A public set is readable and duplicable by any authenticated user. Editing or deleting it is
+  **forbidden (403)** for anyone other than its author.
+- `PUT` keeps the identifier of the cards that already belong to the set: they are edited in place,
+  so their review progress is preserved. An unknown identifier, or that of a card from another set,
+  is ignored: the card is created as new. A card from another set is therefore never modified.
+- Folders and tags belong to a user: those of another user are not found (404). The folder and tags
+  of a public set are never returned to a reader other than its author.
 
-Choix simple : le CRUD des cartes passe par l'éditeur du set (une page, un enregistrement atomique)
-plutôt que par une route par carte. Cela réduit la surface où vérifier les permissions.
+A simple choice: card CRUD goes through the set editor (one page, one atomic save) rather than one
+route per card. This reduces the surface where permissions must be checked.
 
-## Répétition espacée (FSRS)
+## Spaced repetition (FSRS)
 
-La planification utilise la bibliothèque [`ts-fsrs`](https://github.com/open-spaced-repetition/ts-fsrs)
-(algorithme FSRS, paramètres par défaut), côté API uniquement.
+Scheduling uses the [`ts-fsrs`](https://github.com/open-spaced-repetition/ts-fsrs) library (FSRS
+algorithm, default parameters), on the API side only.
 
-- **Progression par utilisateur et par carte** (`card_reviews`), y compris sur les cartes d'un set
-  public d'un autre utilisateur : chacun a la sienne. Une carte sans progression est « nouvelle ».
-  Chaque note ajoute une ligne à l'historique (`review_logs`), gardé pour de futures statistiques.
-- **Notes** : 1 À revoir, 2 Difficile, 3 Bien, 4 Facile. Une carte nouvelle ou ratée passe par des
-  étapes courtes (1 et 10 minutes en apprentissage, 10 minutes en réapprentissage) avant de
-  revenir à plusieurs jours. Sans « fuzz » : la planification est déterministe.
-- **Rétention cible** (0,9 par défaut, de 0,70 à 0,99) : probabilité visée de se souvenir d'une
-  carte à son échéance. Plus elle est haute, plus les intervalles sont courts.
-- **Journée** : elle commence à minuit dans le fuseau de l'utilisateur (`Europe/Paris` par défaut,
-  puis celui du navigateur, modifiable dans les paramètres). Postgres calcule les bornes du jour,
-  changements d'heure compris.
-- **File du jour** :
-  - cartes en apprentissage ou en réapprentissage dues avant minuit, toujours proposées (sans
-    plafond, sinon une carte ratée ne reviendrait pas dans la séance) ;
-  - cartes en révision dues avant minuit, plus en retard d'abord, dans la limite des révisions
-    du jour (200 par défaut) ;
-  - nouvelles cartes, dans l'ordre des sets puis des cartes, dans la limite des nouvelles cartes
-    du jour (20 par défaut).
+- **Progress per user and per card** (`card_reviews`), including on the cards of another user's
+  public set: everyone has their own. A card with no progress is "new". Each grade adds a row to the
+  history (`review_logs`), kept for future statistics.
+- **Grades**: 1 Again, 2 Hard, 3 Good, 4 Easy. A new or failed card goes through short steps (1 and
+  10 minutes while learning, 10 minutes while relearning) before returning to several days. No
+  "fuzz": scheduling is deterministic.
+- **Target retention** (0.9 by default, from 0.70 to 0.99): the targeted probability of remembering
+  a card on its due date. The higher it is, the shorter the intervals.
+- **Day**: it starts at midnight in the user's time zone (`Europe/Paris` by default, then the
+  browser's, editable in the settings). Postgres computes the day boundaries, daylight-saving
+  changes included.
+- **Today's queue**:
+  - cards in learning or relearning due before midnight, always offered (no cap, otherwise a failed
+    card would not come back during the session);
+  - review cards due before midnight, most overdue first, within the day's review limit (200 by
+    default);
+  - new cards, in set order then card order, within the day's new-card limit (20 by default).
 
-  Les compteurs du jour se lisent dans l'historique : une révision compte comme nouvelle carte si
-  la carte était nouvelle avant la note, comme révision si elle était en révision.
-- **Révision du jour** : les cartes dues de mes sets **et** des sets publics que j'ai commencé à
-  réviser (tant qu'ils restent publics), mais les nouvelles cartes de mes sets seulement.
-  **Réviser ce set** : la même file, limitée à un set visible, nouvelles cartes comprises.
-- **Séance** : une carte notée qui reste due aujourd'hui (étape d'apprentissage) revient en fin de
-  séance. Les échéances prévues sous chaque bouton sont calculées par l'API à l'ouverture.
-- **Notes datées (`reviewedAt`)** : l'app mobile note hors ligne puis envoie ses notes plus tard, avec
-  leur heure (`reviewedAt`, ISO 8601 en UTC, avec le « Z »). Le champ est facultatif : sans lui (le
-  web), la note a l'heure du serveur et aucune des règles ci-dessous ne s'applique.
-  - La note est appliquée **à cette heure** : échéance, dernière révision et historique
-    (`review_logs.reviewed_at`) en partent. Le quota du jour se compte sur l'heure de la note : une
-    note d'hier ne consomme pas celui d'aujourd'hui.
-  - **Futur** : jusqu'à 5 minutes après l'heure du serveur, l'heure est gardée telle quelle (un
-    rejeu doit recevoir la même heure pour être reconnu). Au-delà (téléphone très en avance), la
-    note est appliquée à l'heure du serveur : mieux vaut l'appliquer que la perdre.
-  - **Trop ancienne** (plus de 30 jours) : ignorée. La réponse porte `ignored: true`, l'état courant
-    de la carte (`new`, due maintenant, si elle n'a jamais été notée), `requeue: false` et
-    `card: null` ; rien n'est écrit, aucune progression n'est créée.
-  - **Ordre et rejeu** : une note qui n'est pas strictement postérieure à la dernière révision de la
-    carte est ignorée de la même façon. Les notes prises hors ligne s'appliquent donc dans l'ordre de
-    leurs dates (la plus ancienne reçue en retard est ignorée), et le rejeu d'une note dont la
-    réponse s'est perdue ne l'applique jamais deux fois. Une note du web, sans `reviewedAt`, n'est
-    jamais ignorée ; elle est datée au plus tôt de la dernière révision de la carte (`ts-fsrs`
-    refuse un temps écoulé négatif), ce qui ne change rien tant qu'aucune note n'est datée dans le
-    futur.
-  - **Cas rare** : si l'horloge du téléphone avance de plus de 5 minutes, la note est appliquée à
-    l'heure du serveur. Un rejeu après une réponse perdue reçoit alors une autre heure et peut être
-    appliqué deux fois ; une note à plus de 5 minutes d'avance est aussi ignorée quand la carte a déjà
-    reçu une note datée plus tard (par exemple à 4 minutes d'avance). Le coût est une révision de
-    trop ou de moins sur une carte, jamais une note perdue en bloc.
-- Modifier le texte d'une carte conserve sa progression ; la supprimer supprime sa progression et
-  son historique ; un set dupliqué repart de zéro. Les flashcards de la V1 n'enregistrent rien.
+  Today's counters are read from the history: a review counts as a new card if the card was new
+  before the grade, and as a review if it was in review.
+- **Daily review**: the due cards of my sets **and** of the public sets I started reviewing (as long
+  as they stay public), but only the new cards of my sets. **Review this set**: the same queue,
+  limited to one visible set, new cards included.
+- **Session**: a graded card that is still due today (a learning step) comes back at the end of the
+  session. The due dates planned under each button are computed by the API when the session opens.
+- **Dated grades (`reviewedAt`)**: the mobile app grades offline and sends its grades later, with
+  their time (`reviewedAt`, ISO 8601 in UTC, with the "Z"). The field is optional: without it (the
+  web), the grade gets the server's time and none of the rules below apply.
+  - The grade is applied **at that time**: due date, last review and history
+    (`review_logs.reviewed_at`) derive from it. The day's quota is counted on the grade's time: a
+    grade from yesterday does not consume today's.
+  - **Future**: up to 5 minutes after the server's time, the time is kept as is (a replay must
+    receive the same time to be recognised). Beyond that (a phone far ahead), the grade is applied
+    at the server's time: better to apply it than to lose it.
+  - **Too old** (more than 30 days): ignored. The response carries `ignored: true`, the card's
+    current state (`new`, due now, if it was never graded), `requeue: false` and `card: null`;
+    nothing is written, no progress is created.
+  - **Order and replay**: a grade that is not strictly later than the card's last review is ignored
+    in the same way. Grades taken offline are therefore applied in the order of their dates (the
+    oldest one, received late, is ignored), and replaying a grade whose response was lost never
+    applies it twice. A web grade, without `reviewedAt`, is never ignored; it is dated no earlier
+    than the card's last review (`ts-fsrs` refuses a negative elapsed time), which changes nothing
+    as long as no grade is dated in the future.
+  - **Rare case**: if the phone's clock is more than 5 minutes ahead, the grade is applied at the
+    server's time. A replay after a lost response then gets another time and may be applied twice;
+    a grade more than 5 minutes ahead is also ignored when the card has already received a grade
+    dated later (for example 4 minutes ahead). The cost is one review too many or too few on a
+    card, never a batch of lost grades.
+- Editing a card's text keeps its progress; deleting it deletes its progress and history; a
+  duplicated set starts from zero. V1 flashcards record nothing.
 
-## Import de cartes
+## Card import
 
-La page d'import (`/import` pour un nouveau set, `/sets/:id/import` pour un set existant) accepte
-un texte collé (Excel, Google Sheets, export Quizlet…) ou un fichier `.csv` / `.txt` encodé en
-UTF-8 (1 Mo au plus, 1 000 000 octets ; un fichier dans un autre encodage est refusé, pas
-« deviné »).
+The import page (`/import` for a new set, `/sets/:id/import` for an existing set) accepts pasted
+text (Excel, Google Sheets, Quizlet export…) or a `.csv` / `.txt` file encoded in UTF-8 (1 MB at
+most, 1,000,000 bytes; a file in another encoding is refused, not "guessed").
 
-- **Séparateurs** : entre le terme et la définition (tabulation, virgule, point-virgule ou
-  personnalisé) et entre les cartes (nouvelle ligne ou personnalisé ; `\n` et `\t` sont acceptés
-  dans un séparateur personnalisé). Par défaut, la détection automatique choisit la tabulation si
-  le texte en contient, sinon le point-virgule ou la virgule (celui présent sur le plus de lignes).
-- **Format** : chaque carte est coupée au premier séparateur de terme, la suite forme la
-  définition. Les champs entre guillemets peuvent contenir les séparateurs et des retours à la
-  ligne (`""` pour un guillemet), comme dans un CSV d'Excel ou un copier-coller de Sheets.
-- **Prompt pour Claude** : un bloc repliable en haut de la page propose un prompt à copier (bouton
-  « Copier le prompt »). Il demande à Claude une carte par ligne, `terme ; définition`, dans un seul
-  bloc de code, à coller ensuite dans le champ d'import. Aucune clé d'API : tout se fait dans votre
-  conversation Claude.
-- **Aperçu** : calculé dans le navigateur à chaque modification du texte ou des séparateurs. Il
-  liste les cartes détectées et signale les lignes invalides (terme ou définition vide, ou trop
-  long). Les lignes vides sont ignorées sans être signalées.
-- **Import** : l'API reçoit le texte brut et les séparateurs, et découpe elle-même le texte avec le
-  même code (`packages/shared/src/import.ts`) : rien de ce que le client a découpé n'est repris tel
-  quel. Les lignes invalides sont ignorées (leur nombre est renvoyé). Tout se fait en une
-  transaction, avec 2000 cartes au plus par import et par set. Un nouveau set importé est privé ;
-  un import dans un set existant ajoute les cartes à la fin.
+- **Separators**: between the term and the definition (tab, comma, semicolon or custom) and between
+  cards (new line or custom; `\n` and `\t` are accepted in a custom separator). By default,
+  auto-detection picks the tab if the text contains one, otherwise the semicolon or the comma (the
+  one present on the most lines).
+- **Format**: each card is split at the first term separator, the rest forms the definition. Quoted
+  fields may contain separators and line breaks (`""` for a quote), as in an Excel CSV or a Sheets
+  paste.
+- **Prompt for Claude**: a collapsible block at the top of the page offers a prompt to copy ("Copier
+  le prompt" button). It asks Claude for one card per line, `terme ; définition`, in a single code
+  block, to paste into the import field afterwards. No API key: everything happens in your Claude
+  conversation.
+- **Preview**: computed in the browser on every change to the text or the separators. It lists the
+  detected cards and flags invalid lines (empty or too long term or definition). Empty lines are
+  ignored without being flagged.
+- **Import**: the API receives the raw text and the separators and splits the text itself with the
+  same code (`packages/shared/src/import.ts`): nothing the client split is taken as is. Invalid
+  lines are skipped (their count is returned). Everything happens in one transaction, with at most
+  2000 cards per import and per set. A newly imported set is private; an import into an existing set
+  appends the cards at the end.
 
-La limite de 1 Mo laisse de la marge sous celle des requêtes (1 Mio, côté API comme côté nginx),
-même avec l'encodage JSON du texte.
+The 1 MB limit leaves headroom under the request limit (1 MiB, on both the API and nginx sides),
+even with the JSON encoding of the text.
 
-## Variables d'environnement (API)
+## Environment variables (API)
 
-Elles sont validées par Zod au démarrage. Une variable vide (`FOO=`) est considérée comme absente.
+They are validated by Zod at startup. An empty variable (`FOO=`) is treated as absent.
 
-| Variable | Défaut | Rôle |
+| Variable | Default | Purpose |
 |---|---|---|
-| `NODE_ENV` | `production` | `development`, `test` ou `production` |
-| `HOST` | `127.0.0.1` | Adresse d'écoute (loopback par défaut) |
-| `PORT` | `3000` | Port d'écoute |
-| `DATABASE_URL` | requis | URL `postgres://…` |
-| `MIGRATE_ON_START` | `false` | Applique les migrations au démarrage |
-| `MIGRATIONS_DIR` | `./drizzle` | Dossier des migrations SQL |
-| `TRUSTED_PROXIES` | requis en prod (`127.0.0.1,::1` sinon) | IP, CIDR ou noms d'hôte autorisés à transmettre `Remote-*` |
-| `APP_ORIGIN` | requis en prod (`http://localhost:5180` sinon) | Origine publique de l'app, pour le contrôle CSRF |
-| `AUTH_LOGOUT_URL` | requis en prod | URL de déconnexion d'Authelia. Son origine (celle du portail) est aussi la seule acceptée par la garde CSRF, sur `/api/mobile/callback` uniquement |
-| `CORS_ORIGINS` | vide | Origines autorisées en CORS (aucune par défaut) |
-| `DEV_AUTH_USER` | – | Active l'identité factice de dev. **Interdit en production** |
-| `DEV_AUTH_NAME`, `DEV_AUTH_EMAIL`, `DEV_AUTH_GROUPS` | – | Détails de l'identité factice |
-| `TEST_DATABASE_URL` | `…/quizlet_test` | Base utilisée par les tests |
+| `NODE_ENV` | `production` | `development`, `test` or `production` |
+| `HOST` | `127.0.0.1` | Listen address (loopback by default) |
+| `PORT` | `3000` | Listen port |
+| `DATABASE_URL` | required | `postgres://…` URL |
+| `MIGRATE_ON_START` | `false` | Applies migrations at startup |
+| `MIGRATIONS_DIR` | `./drizzle` | Folder of the SQL migrations |
+| `TRUSTED_PROXIES` | required in prod (`127.0.0.1,::1` otherwise) | IPs, CIDRs or host names allowed to forward `Remote-*` |
+| `APP_ORIGIN` | required in prod (`http://localhost:5180` otherwise) | Public origin of the app, for the CSRF check |
+| `AUTH_LOGOUT_URL` | required in prod | Authelia sign-out URL. Its origin (the portal's) is also the only one accepted by the CSRF guard, on `/api/mobile/callback` only |
+| `CORS_ORIGINS` | empty | Origins allowed through CORS (none by default) |
+| `DEV_AUTH_USER` | – | Enables the fake dev identity. **Forbidden in production** |
+| `DEV_AUTH_NAME`, `DEV_AUTH_EMAIL`, `DEV_AUTH_GROUPS` | – | Details of the fake identity |
+| `TEST_DATABASE_URL` | `…/quizlet_test` | Database used by the tests |
 
-En local, les scripts pnpm chargent `apps/api/.env.development` (versionné), puis `apps/api/.env`
-s'il existe (ignoré par git, pour les surcharges locales). Les variables du shell priment toujours.
+Locally, the pnpm scripts load `apps/api/.env.development` (versioned), then `apps/api/.env` if it
+exists (ignored by git, for local overrides). Shell variables always take precedence.
 
-## Authentification (SSO Authelia)
+## Authentication (Authelia SSO)
 
-L'application n'a ni inscription, ni mot de passe, ni page de connexion. En production :
-
-```
-Navigateur → Cloudflare → cloudflared → nginx ──auth_request──▶ Authelia
-                                          │ 200 : nginx ajoute Remote-User / Remote-Name /
-                                          │       Remote-Email / Remote-Groups
-                                          ▼
-                              quizlet-web (front) et quizlet-api (/api)
-```
-
-- À chaque requête, l'API vérifie d'abord que le **pair TCP** est un proxy de confiance
-  (`TRUSTED_PROXIES`). L'en-tête `X-Forwarded-For`, contrôlable par le client, n'est jamais
-  utilisé. Une requête venue d'ailleurs est refusée (403 `UNTRUSTED_PROXY`), même si elle porte des
-  en-têtes `Remote-*`.
-- `TRUSTED_PROXIES` accepte des IP, des CIDR et des **noms d'hôte**. Le nginx du stack SSO n'a pas
-  d'IP fixe sur le réseau Docker `web` (elle change à chaque recréation du conteneur) : en
-  production on utilise `TRUSTED_PROXIES=nginx`, résolu par le DNS Docker et mis en cache 5 s
-  seulement : après recréation de nginx, son ancienne IP ne reste pas de confiance longtemps. Si la
-  résolution échoue, aucune adresse n'est acceptée (*fail-closed*).
-- `Remote-User` est l'identifiant stable. Sans lui (ou s'il est invalide), l'API répond 401.
-  L'utilisateur est créé à sa première requête, puis son email et son nom sont mis à jour s'ils
-  changent dans Authelia (*upsert*, avec un petit cache mémoire de 5 min). `Remote-Name` est décodé
-  en UTF-8, et `Remote-Groups` est lu mais n'est pas stocké.
-- Côté nginx, le vhost **écrase** ces en-têtes avec `proxy_set_header` : un client ne peut pas les
-  forger. L'API n'est jamais exposée directement (aucun `ports:` en production).
-- Le cookie Authelia (SameSite=Lax) est posé sur le domaine parent, donc il accompagne aussi les
-  requêtes venues d'un autre sous-domaine. L'API refuse toute méthode non sûre qui ne vient pas de
-  sa propre origine (`Sec-Fetch-Site`, avec repli sur `Origin` = `APP_ORIGIN`). Le CORS est
-  désactivé par défaut. Une seule exception, limitée à un chemin : le relais de l'app mobile (voir
-  [Authentification mobile](#authentification-mobile-bearer-via-authelia)).
-- Quand la session Authelia expire, nginx répond aux appels d'API par un 302 vers le portail. Le
-  front ne suit pas cette redirection : il affiche « Session expirée » avec un bouton
-  « Se reconnecter », qui recharge la page et relance le parcours de connexion.
-- Le bouton « Se déconnecter » du menu utilisateur redirige vers `AUTH_LOGOUT_URL`, fournie par
-  `GET /api/me` : la changer ne demande pas de rebuild.
-
-### Authentification mobile (Bearer via Authelia)
-
-L'app Android (`apps/mobile` ; conception, décisions et checklist appareil dans
-[`docs/app-mobile.md`](docs/app-mobile.md)) se connecte par OIDC auprès d'Authelia, dans le
-navigateur système (Custom Tab) : le mot de passe et le TOTP se saisissent sur le portail habituel,
-jamais dans l'app. Elle envoie ensuite `Authorization: Bearer <jeton d'accès>` : nginx le fait
-vérifier par Authelia (`auth_request`), comme un cookie de session.
+The app has no sign-up, no password and no sign-in page. In production:
 
 ```
-App ─Bearer─▶ Cloudflare → nginx ──auth_request──▶ Authelia (valide le jeton)
-                             │ 200 : Remote-User / Remote-Name / Remote-Email
+Browser → Cloudflare → cloudflared → nginx ──auth_request──▶ Authelia
+                                       │ 200: nginx adds Remote-User / Remote-Name /
+                                       │      Remote-Email / Remote-Groups
+                                       ▼
+                           quizlet-web (front end) and quizlet-api (/api)
+```
+
+- On every request, the API first checks that the **TCP peer** is a trusted proxy
+  (`TRUSTED_PROXIES`). The `X-Forwarded-For` header, which the client controls, is never used. A
+  request coming from anywhere else is refused (403 `UNTRUSTED_PROXY`), even if it carries `Remote-*`
+  headers.
+- `TRUSTED_PROXIES` accepts IPs, CIDRs and **host names**. The SSO stack's nginx has no fixed IP on
+  the Docker `web` network (it changes each time the container is recreated): in production we use
+  `TRUSTED_PROXIES=nginx`, resolved by Docker DNS and cached for only 5 s, so that after nginx is
+  recreated its old IP does not stay trusted for long. If resolution fails, no address is accepted
+  (*fail-closed*).
+- `Remote-User` is the stable identifier. Without it (or if it is invalid), the API answers 401. The
+  user is created on their first request, then their email and name are updated if they change in
+  Authelia (*upsert*, with a small 5-minute in-memory cache). `Remote-Name` is decoded as UTF-8, and
+  `Remote-Groups` is read but not stored.
+- On the nginx side, the vhost **overwrites** these headers with `proxy_set_header`: a client cannot
+  forge them. The API is never exposed directly (no `ports:` in production).
+- The Authelia cookie (SameSite=Lax) is set on the parent domain, so it also accompanies requests
+  coming from another subdomain. The API refuses any unsafe method that does not come from its own
+  origin (`Sec-Fetch-Site`, falling back to `Origin` = `APP_ORIGIN`). CORS is disabled by default.
+  There is a single exception, limited to one path: the mobile app's relay (see
+  [Mobile authentication](#mobile-authentication-bearer-via-authelia)).
+- When the Authelia session expires, nginx answers API calls with a 302 to the portal. The front end
+  does not follow that redirect: it shows "Session expirée" with a "Se reconnecter" button, which
+  reloads the page and restarts the sign-in flow.
+- The "Se déconnecter" button in the user menu redirects to `AUTH_LOGOUT_URL`, provided by
+  `GET /api/me`: changing it does not require a rebuild.
+
+### Mobile authentication (Bearer via Authelia)
+
+The Android app (`apps/mobile`; design, decisions and device checklist in
+[`docs/app-mobile.md`](docs/app-mobile.md)) signs in through OIDC with Authelia, in the system
+browser (Custom Tab): the password and the TOTP are entered on the usual portal, never in the app.
+It then sends `Authorization: Bearer <access token>`: nginx has Authelia verify it
+(`auth_request`), like a session cookie.
+
+```
+App ─Bearer─▶ Cloudflare → nginx ──auth_request──▶ Authelia (validates the token)
+                             │ 200: Remote-User / Remote-Name / Remote-Email
                              ▼
-                           API (inchangée)
+                           API (unchanged)
 ```
 
-- **L'API ne change pas côté identité** : elle lit toujours `Remote-*`, posés par le proxy de
-  confiance (pair TCP vérifié). Elle ne voit jamais le jeton et n'en valide aucun.
-- **Jetons** : jeton d'accès d'environ 1 h, refresh token d'un mois (glissant : un usage régulier ne
-  reconnecte jamais), rangés dans le Keystore Android. Le jeton est limité à l'API de quizlet
-  (`audience` et `resource`) : il n'ouvre ni les autres applications du stack, ni `/` de quizlet.
-- **Relais `POST /api/mobile/callback`** : avec le scope `authelia.bearer.authz`, Authelia impose
-  `response_mode=form_post` (le code OAuth arrive par un POST HTML) et n'accepte que `http(s)` en
-  `redirect_uri`. Une redirection directe vers `quizlet://` est donc impossible : cette route reçoit
-  le POST et répond par un **302 vers `quizlet://callback?…`**.
-  - Elle passe après `identity` : le cookie Authelia vient d'être posé dans le Custom Tab, donc
-    `auth_request` laisse passer la requête (sans identité : 401).
-  - Elle ne lit que `code`, `state`, `iss`, `error` et `error_description` (2048 caractères au plus
-    chacun) ; tout le reste est ignoré. Les valeurs sont encodées avec `encodeURIComponent`
-    (l'espace devient `%20`, jamais `+`), dans un ordre fixe.
-  - Une entrée invalide (ni `code` et `state`, ni `error`, corps illisible) donne un 302 vers
-    `quizlet://callback?error=invalid_request`, jamais une erreur JSON : la personne resterait
-    bloquée dans le Custom Tab.
-  - Aucun effet de bord, aucune base de données. Le code ne sert à rien sans le `code_verifier` PKCE
-    de l'app, qui rejette en plus un `state` inattendu.
-- **Exception CSRF, limitée à ce chemin** : le POST vient du portail (même site, autre origine) et
-  `csrfGuard` le refuserait. Il accepte l'`Origin` du portail (celle de `AUTH_LOGOUT_URL`) sur
-  `/api/mobile/callback` seulement, chemin exact : partout ailleurs cette origine reste refusée.
-  Elle n'est jamais ajoutée à `APP_ORIGIN` ni à `CORS_ORIGINS`. Sans `AUTH_LOGOUT_URL` (dev), il n'y
-  a aucune exception.
-- **nginx** : aucun nouveau `location` : celui de `/api/` couvre déjà le relais. Vérifier que le
-  snippet `proxy.conf` du stack ne réécrit pas l'en-tête `Location` des réponses
-  (`proxy_redirect`) : le 302 doit arriver tel quel dans le Custom Tab.
-- **Déconnexion** : l'app révoque son refresh token chez Authelia, puis efface ses jetons. La
-  session Authelia du **navigateur survit** : la fermer couperait aussi les autres applications du
-  stack. Se reconnecter dans l'app peut donc se faire sans ressaisir le mot de passe, tant que cette
-  session reste ouverte.
+- **The API does not change on the identity side**: it still reads `Remote-*`, set by the trusted
+  proxy (TCP peer verified). It never sees the token and validates none.
+- **Tokens**: access token of about 1 h, refresh token of one month (sliding: regular use never
+  signs you out), stored in the Android Keystore. The token is restricted to quizlet's API
+  (`audience` and `resource`): it opens neither the stack's other applications nor quizlet's `/`.
+- **`POST /api/mobile/callback` relay**: with the `authelia.bearer.authz` scope, Authelia forces
+  `response_mode=form_post` (the OAuth code arrives through an HTML POST) and only accepts `http(s)`
+  as `redirect_uri`. A direct redirect to `quizlet://` is therefore impossible: this route receives
+  the POST and answers with a **302 to `quizlet://callback?…`**.
+  - It runs after `identity`: the Authelia cookie has just been set in the Custom Tab, so
+    `auth_request` lets the request through (without identity: 401).
+  - It only reads `code`, `state`, `iss`, `error` and `error_description` (2048 characters at most
+    each); everything else is ignored. Values are encoded with `encodeURIComponent` (a space becomes
+    `%20`, never `+`), in a fixed order.
+  - Invalid input (neither `code` and `state`, nor `error`, unreadable body) yields a 302 to
+    `quizlet://callback?error=invalid_request`, never a JSON error: the person would be stuck in
+    the Custom Tab.
+  - No side effects, no database. The code is useless without the app's PKCE `code_verifier`, which
+    also rejects an unexpected `state`.
+- **CSRF exception, limited to this path**: the POST comes from the portal (same site, different
+  origin) and `csrfGuard` would refuse it. It accepts the portal's `Origin` (that of
+  `AUTH_LOGOUT_URL`) on `/api/mobile/callback` only, exact path: everywhere else that origin stays
+  refused. It is never added to `APP_ORIGIN` or `CORS_ORIGINS`. Without `AUTH_LOGOUT_URL` (dev),
+  there is no exception.
+- **nginx**: no new `location`: the `/api/` one already covers the relay. Check that the stack's
+  `proxy.conf` snippet does not rewrite the responses' `Location` header (`proxy_redirect`): the
+  302 must reach the Custom Tab as is.
+- **Sign-out**: the app revokes its refresh token with Authelia, then clears its tokens. The
+  browser's Authelia session **survives**: closing it would also cut the stack's other applications.
+  Signing back in from the app can therefore happen without re-entering the password, as long as
+  that session stays open.
 
-### Mode de développement
+### Development mode
 
-Authelia n'existe pas en local. `DEV_AUTH_USER` (par défaut `demo` dans `.env.development`) injecte
-une identité de test et ignore les en-têtes reçus. Ce mode est verrouillé :
+Authelia does not exist locally. `DEV_AUTH_USER` (`demo` by default in `.env.development`) injects a
+test identity and ignores the received headers. This mode is locked down:
 
-- l'API **refuse de démarrer** si une variable `DEV_AUTH_*` est définie avec `NODE_ENV=production`
-  (valeur par défaut de `NODE_ENV`, et valeur figée dans l'image Docker) ;
-- il exige une écoute en loopback (`HOST=127.0.0.1`, `::1` ou `localhost`).
+- the API **refuses to start** if a `DEV_AUTH_*` variable is set with `NODE_ENV=production` (the
+  default value of `NODE_ENV`, and the value frozen in the Docker image);
+- it requires listening on loopback (`HOST=127.0.0.1`, `::1` or `localhost`).
 
-Pour tester le mode « en-têtes du proxy » en local, mettre `DEV_AUTH_USER=` (vide) dans
-`apps/api/.env`, puis :
+To test the "proxy headers" mode locally, set `DEV_AUTH_USER=` (empty) in `apps/api/.env`, then:
 
 ```bash
 curl -H "Remote-User: alice" -H "Remote-Name: Alice" http://127.0.0.1:3000/api/me   # 200
 ```
 
-Hors production, `TRUSTED_PROXIES` vaut par défaut `127.0.0.1,::1`.
+Outside production, `TRUSTED_PROXIES` defaults to `127.0.0.1,::1`.
 
-## Déploiement (serveur derrière Authelia)
+## Deployment (server behind Authelia)
 
-L'app s'ajoute au stack SSO existant comme n'importe quelle application (§11 de la documentation
-du stack) : des conteneurs sur le réseau Docker `web`, **sans `ports:`**, et un vhost nginx. Rien à
-changer côté Cloudflare (DNS wildcard et ingress attrape-tout) ni côté Authelia (la règle
-`*.valldoy.com` couvre déjà le sous-domaine).
+The app is added to the existing SSO stack like any other application (§11 of the stack's
+documentation): containers on the Docker `web` network, **without `ports:`**, and an nginx vhost.
+Nothing to change on the Cloudflare side (wildcard DNS and catch-all ingress) or on the Authelia side
+(the `*.valldoy.com` rule already covers the subdomain).
 
-| Conteneur | Image | Réseaux | Rôle |
+| Container | Image | Networks | Role |
 |---|---|---|---|
-| `quizlet-web` | nginx sans privilèges, port 8080 | `web` | Front statique (SPA) |
-| `quizlet-api` | Node 24, port 3000 | `web`, `quizlet-internal` | API Hono |
-| `quizlet-db` | PostgreSQL 17, volume `quizlet-pgdata` | `quizlet-internal` (`internal: true`) | Base de données |
-| `quizlet-backup` | PostgreSQL 17 (outils), volume `quizlet-backups` ou `BACKUP_DIR` | `quizlet-internal` | Sauvegardes quotidiennes ([détails](#sauvegardes)) |
+| `quizlet-web` | unprivileged nginx, port 8080 | `web` | Static front end (SPA) |
+| `quizlet-api` | Node 24, port 3000 | `web`, `quizlet-internal` | Hono API |
+| `quizlet-db` | PostgreSQL 17, volume `quizlet-pgdata` | `quizlet-internal` (`internal: true`) | Database |
+| `quizlet-backup` | PostgreSQL 17 (tools), volume `quizlet-backups` or `BACKUP_DIR` | `quizlet-internal` | Daily backups ([details](#backups)) |
 
-L'API, le front et les sauvegardes tournent en lecture seule (`read_only`), sans capacités Linux et avec
-`no-new-privileges`. Les images de base sont multi-architectures : le build se fait nativement sur
-le serveur ARM64.
+The API, the front end and the backups run read-only (`read_only`), with no Linux capabilities and
+with `no-new-privileges`. The base images are multi-architecture: the build happens natively on the
+ARM64 server.
 
 ### Installation
 
 ```bash
 cd /opt/stack/apps
-git clone <dépôt> quizlet && cd quizlet
+git clone <repository> quizlet && cd quizlet
 cp .env.example .env && chmod 600 .env
-# Dans .env : POSTGRES_PASSWORD=$(openssl rand -hex 32), vérifier APP_ORIGIN / AUTH_LOGOUT_URL,
-# et régler les sauvegardes (BACKUP_DIR, BACKUP_TIME, BACKUP_RETENTION_DAYS, TZ)
+# In .env: POSTGRES_PASSWORD=$(openssl rand -hex 32), check APP_ORIGIN / AUTH_LOGOUT_URL,
+# and set up the backups (BACKUP_DIR, BACKUP_TIME, BACKUP_RETENTION_DAYS, TZ)
 docker compose -f docker-compose.prod.yml up -d --build
-docker compose -f docker-compose.prod.yml ps        # les quatre services en « healthy »
+docker compose -f docker-compose.prod.yml ps        # the four services "healthy"
 ```
 
-Les migrations sont appliquées au démarrage de l'API (`MIGRATE_ON_START=true`). Pour les lancer
-à la main :
+Migrations are applied when the API starts (`MIGRATE_ON_START=true`). To run them by hand:
 
 ```bash
 docker compose -f docker-compose.prod.yml run --rm quizlet-api node dist/migrate.mjs
 ```
 
-Mise à jour : `git pull && docker compose -f docker-compose.prod.yml up -d --build`.
+Update: `git pull && docker compose -f docker-compose.prod.yml up -d --build`.
 
-### Vhost nginx (`/opt/stack/nginx/sites/quizlet.conf`)
+### nginx vhost (`/opt/stack/nginx/sites/quizlet.conf`)
 
-À créer à la main, sur le modèle de `whoami.conf`. Les snippets Authelia du stack sont inclus dans
-chaque `location` : leurs `proxy_set_header Remote-*` écrasent toute valeur envoyée par le client.
+To be created by hand, modelled on `whoami.conf`. The stack's Authelia snippets are included in each
+`location`: their `proxy_set_header Remote-*` overwrite any value sent by the client.
 
 ```nginx
 server {
@@ -483,7 +475,7 @@ server {
 
     include /etc/nginx/snippets/authelia-location.conf;
 
-    # API : reçoit l'identité Authelia (Remote-User, Remote-Name, Remote-Email, Remote-Groups).
+    # API: receives the Authelia identity (Remote-User, Remote-Name, Remote-Email, Remote-Groups).
     location /api/ {
         include /etc/nginx/snippets/authelia-authrequest.conf;
 
@@ -492,7 +484,7 @@ server {
         include /etc/nginx/snippets/proxy.conf;
     }
 
-    # Front statique, protégé lui aussi : un visiteur non connecté part vers le portail.
+    # Static front end, protected too: a signed-out visitor is sent to the portal.
     location / {
         include /etc/nginx/snippets/authelia-authrequest.conf;
 
@@ -507,19 +499,20 @@ server {
 docker exec nginx nginx -t && docker exec nginx nginx -s reload
 ```
 
-- `proxy_pass` en variable, comme dans le reste du stack : nginx démarre même si l'app est arrêtée.
-- L'API se fie au pair TCP (le conteneur `nginx`, cf. `TRUSTED_PROXIES=nginx`) et ignore
-  `X-Forwarded-For` : le `$proxy_add_x_forwarded_for` de `proxy.conf` ne pose pas de problème.
-- La limite de taille de nginx par défaut (`client_max_body_size 1m`) correspond à celle de l'API.
-- Le relais de l'app mobile (`POST /api/mobile/callback`) passe par le `location /api/` ci-dessus :
-  rien à ajouter. Vérifier seulement que `proxy.conf` ne réécrit pas l'en-tête `Location`.
+- `proxy_pass` through a variable, like in the rest of the stack: nginx starts even if the app is
+  stopped.
+- The API trusts the TCP peer (the `nginx` container, cf. `TRUSTED_PROXIES=nginx`) and ignores
+  `X-Forwarded-For`: the `$proxy_add_x_forwarded_for` in `proxy.conf` is not a problem.
+- nginx's default size limit (`client_max_body_size 1m`) matches the API's.
+- The mobile app's relay (`POST /api/mobile/callback`) goes through the `location /api/` above:
+  nothing to add. Just check that `proxy.conf` does not rewrite the `Location` header.
 
-### Règle Authelia (facultative)
+### Authelia rule (optional)
 
-Aucune règle n'est nécessaire : `*.valldoy.com` en `two_factor` couvre déjà l'app. Pour la
-**réserver à un groupe**, ajouter deux règles **avant** la règle générale. Authelia applique la
-première règle dont tous les critères correspondent : sans la règle `deny`, un utilisateur hors du
-groupe retomberait sur la règle `*.valldoy.com` et serait admis.
+No rule is needed: `*.valldoy.com` in `two_factor` already covers the app. To **restrict it to a
+group**, add two rules **before** the general one. Authelia applies the first rule whose criteria all
+match: without the `deny` rule, a user outside the group would fall back to the `*.valldoy.com` rule
+and be let in.
 
 ```yaml
 access_control:
@@ -534,18 +527,18 @@ access_control:
       policy: 'two_factor'
 ```
 
-### Client OIDC de l'app mobile (Authelia)
+### Mobile app OIDC client (Authelia)
 
-À faire à la main sur le serveur : ce dépôt ne modifie jamais la configuration du stack SSO, il n'en
-fournit que des snippets. Authelia devient fournisseur OIDC pour l'app mobile et accepte un jeton
-Bearer sur l'endpoint `auth-request`. Clés relues dans la documentation d'Authelia 4.39 ; décisions
-et vérifications dans [`docs/app-mobile.md`](docs/app-mobile.md).
+To be done by hand on the server: this repository never modifies the SSO stack's configuration, it
+only provides snippets. Authelia becomes an OIDC provider for the mobile app and accepts a Bearer
+token on the `auth-request` endpoint. Keys re-read from the Authelia 4.39 documentation; decisions
+and checks in [`docs/app-mobile.md`](docs/app-mobile.md).
 
-> **Attention** : redémarrer Authelia **déconnecte toutes les sessions web du stack** (elles sont en
-> mémoire). Choisir un moment calme. Ne jamais committer les vraies valeurs des secrets : les ranger
-> comme les autres secrets du stack.
+> **Warning**: restarting Authelia **signs out all of the stack's web sessions** (they are in
+> memory). Pick a quiet moment. Never commit the real secret values: store them like the stack's
+> other secrets.
 
-Générer les secrets (même version d'image que le stack, 4.39.28 au moment de l'écriture) :
+Generate the secrets (same image version as the stack, 4.39.28 at the time of writing):
 
 ```bash
 docker run --rm authelia/authelia:4.39.28 authelia crypto rand --length 64 --charset alphanumeric
@@ -553,8 +546,9 @@ docker run --rm -u "$(id -u):$(id -g)" -v "$(pwd)":/keys authelia/authelia:4.39.
   authelia crypto pair rsa generate --directory /keys
 ```
 
-Ajouts à `configuration.yml`. Le bloc `server.endpoints.authz` existe déjà : y ajouter
-`authn_strategies`. Cet endpoint sert toutes les applications du stack, n'y faire que des ajouts.
+Additions to `configuration.yml`. The `server.endpoints.authz` block already exists: add
+`authn_strategies` to it. This endpoint serves all of the stack's applications, so only make
+additions.
 
 ```yaml
 server:
@@ -566,16 +560,16 @@ server:
           - name: 'HeaderAuthorization'
             schemes:
               - 'Basic'
-              - 'Bearer'   # seul ajout : Basic et CookieSession sont les défauts actuels
+              - 'Bearer'   # the only addition: Basic and CookieSession are the current defaults
           - name: 'CookieSession'
 
 identity_providers:
   oidc:
-    hmac_secret: '<chaîne aléatoire de 64 caractères>'
+    hmac_secret: '<random 64-character string>'
     jwks:
       - algorithm: 'RS256'
         key: |
-          <contenu de private.pem, indenté>
+          <contents of private.pem, indented>
     lifespans:
       custom:
         quizlet-mobile:
@@ -608,232 +602,225 @@ identity_providers:
         require_pushed_authorization_requests: true
 ```
 
-Valider la configuration avec la commande `validate-config` de la documentation du stack, puis
-`docker compose restart authelia` dans `/opt/stack`.
+Validate the configuration with the `validate-config` command from the stack's documentation, then
+`docker compose restart authelia` in `/opt/stack`.
 
-- Client public avec PKCE S256 et PAR obligatoires. Pas de scope `openid` (interdit avec
-  `authelia.bearer.authz`) : l'app connaît l'utilisateur par `GET /api/me`.
-- La `redirect_uri` est **https** : c'est le relais `POST /api/mobile/callback` de l'API, qui renvoie
-  ensuite vers `quizlet://callback` (voir [Authentification mobile](#authentification-mobile-bearer-via-authelia)).
-- Le PAR de l'app envoie `audience=https://quizlet.valldoy.com` **et**
-  `resource=https://quizlet.valldoy.com/api`. Authelia compare l'`audience` à l'URL exacte de la
-  requête : l'`audience` seule ne couvre pas `/api/me`, alors que `resource` (RFC 8707) se compare par
-  hôte et préfixe de chemin.
-- Le refresh token est rotaté, et en rejouer un déjà consommé révoque toute la famille : l'app ne
-  rafraîchit jamais deux fois avec le même jeton.
+- Public client with mandatory PKCE S256 and PAR. No `openid` scope (forbidden with
+  `authelia.bearer.authz`): the app knows the user through `GET /api/me`.
+- The `redirect_uri` is **https**: it is the API's `POST /api/mobile/callback` relay, which then
+  redirects to `quizlet://callback` (see
+  [Mobile authentication](#mobile-authentication-bearer-via-authelia)).
+- The app's PAR sends `audience=https://quizlet.valldoy.com` **and**
+  `resource=https://quizlet.valldoy.com/api`. Authelia compares the `audience` to the exact URL of
+  the request: the `audience` alone does not cover `/api/me`, whereas `resource` (RFC 8707) is
+  compared by host and path prefix.
+- The refresh token is rotated, and replaying one already consumed revokes the whole family: the app
+  never refreshes twice with the same token.
 
-Vérifier avec un jeton `$AT` (obtention à la main : voir `docs/app-mobile.md`) :
+Check with a token `$AT` (obtained by hand: see `docs/app-mobile.md`):
 
 ```bash
-curl -si -H "Authorization: Bearer $AT" https://quizlet.valldoy.com/api/me                # 200 + votre nom
-curl -si -H "Authorization: Bearer authelia_at_faux" https://quizlet.valldoy.com/api/me   # 302, jamais 200
+curl -si -H "Authorization: Bearer $AT" https://quizlet.valldoy.com/api/me                # 200 + your name
+curl -si -H "Authorization: Bearer authelia_at_faux" https://quizlet.valldoy.com/api/me   # 302, never 200
 ```
 
 ### Validation
 
-| # | Test | Résultat attendu |
+| # | Test | Expected result |
 |---|---|---|
-| 1 | `docker compose -f docker-compose.prod.yml ps` | quatre services `healthy`, colonne PORTS sans publication sur l'hôte |
-| 2 | `curl -I https://quizlet.valldoy.com/` | 302 vers `https://auth.valldoy.com/?rd=…` |
-| 3 | Idem avec `-H 'Remote-User: admin'`, sur `/` et `/api/me` | toujours 302, jamais 200 |
-| 4 | Connexion dans le navigateur | la bibliothèque s'affiche, avec votre nom dans l'en-tête |
-| 5 | `docker run --rm --network web curlimages/curl -s -H 'Remote-User: admin' http://quizlet-api:3000/api/me` | 403 `UNTRUSTED_PROXY` : seul le conteneur `nginx` est cru |
-| 6 | `docker compose up -d --force-recreate --no-deps nginx` (dans `/opt/stack`), puis recharger l'app | l'app fonctionne toujours (la confiance suit l'IP du conteneur `nginx`) |
-| 7 | Menu utilisateur → « Se déconnecter » | redirection vers le portail Authelia, session fermée |
+| 1 | `docker compose -f docker-compose.prod.yml ps` | four `healthy` services, PORTS column with nothing published on the host |
+| 2 | `curl -I https://quizlet.valldoy.com/` | 302 to `https://auth.valldoy.com/?rd=…` |
+| 3 | Same with `-H 'Remote-User: admin'`, on `/` and `/api/me` | still 302, never 200 |
+| 4 | Sign in from the browser | the library is shown, with your name in the header |
+| 5 | `docker run --rm --network web curlimages/curl -s -H 'Remote-User: admin' http://quizlet-api:3000/api/me` | 403 `UNTRUSTED_PROXY`: only the `nginx` container is trusted |
+| 6 | `docker compose up -d --force-recreate --no-deps nginx` (in `/opt/stack`), then reload the app | the app still works (trust follows the `nginx` container's IP) |
+| 7 | User menu → "Se déconnecter" | redirect to the Authelia portal, session closed |
 
-Les tests 1, 5 et 6 ont été rejoués en local avec un nginx factice nommé `nginx`, qui injectait une
-identité (sans Authelia). Après recréation de ce nginx, un autre conteneur récupérait son ancienne
-IP : le nouveau nginx restait accepté, le conteneur qui avait récupéré l'ancienne IP était refusé.
-Le test 6 redémarre le nginx du stack, donc toutes les apps quelques secondes : il est facultatif.
+Tests 1, 5 and 6 were replayed locally with a fake nginx named `nginx`, which injected an identity
+(without Authelia). After that nginx was recreated, another container took over its old IP: the new
+nginx remained accepted, and the container that had taken the old IP was refused. Test 6 restarts
+the stack's nginx, hence all the apps for a few seconds: it is optional.
 
-### Sauvegardes
+### Backups
 
-La base vit dans le volume `quizlet_quizlet-pgdata`. Le service `quizlet-backup` la sauvegarde :
+The database lives in the `quizlet_quizlet-pgdata` volume. The `quizlet-backup` service backs it up:
 
-- **Quand** : chaque jour à `BACKUP_TIME` (03:00 par défaut, fuseau `TZ`), et dès son démarrage si
-  aucune sauvegarde n'a moins de 26 heures (installation, longue interruption).
-- **Comment** : `pg_dump` au format custom (compressé), écrit d'abord en `.partial` puis renommé :
-  un fichier `quizlet-AAAA-MM-JJTHHMMSS.dump` est toujours complet. Un échec est journalisé et
-  n'écrase rien.
-- **Où** : `BACKUP_DIR`, un chemin de l'hôte (par exemple `/opt/backups/quizlet`, dossier
-  appartenant à root) ou, par défaut, le volume `quizlet_quizlet-backups`.
-- **Rotation** : après chaque sauvegarde réussie, celles de plus de `BACKUP_RETENTION_DAYS` jours
-  (14 par défaut) sont supprimées. La plus récente n'est donc jamais supprimée.
-- **Surveillance** : le conteneur est `healthy` tant que la dernière sauvegarde a moins de
-  26 heures (`docker inspect -f '{{.State.Health.Status}}' quizlet-backup`). Journaux horodatés en
-  français : `docker logs quizlet-backup`.
-- **Sécurité** : image `postgres:17-alpine` (même version que la base), script monté en lecture
-  seule depuis `docker/backup/backup.sh`, système de fichiers en lecture seule, aucune capacité
-  Linux, réseau `quizlet-internal` seulement, sans `ports:`. Le mot de passe vient de
-  `POSTGRES_PASSWORD` (`.env`).
+- **When**: every day at `BACKUP_TIME` (03:00 by default, `TZ` time zone), and as soon as it starts
+  if no backup is less than 26 hours old (installation, long interruption).
+- **How**: `pg_dump` in custom (compressed) format, written first as `.partial` then renamed: a file
+  `quizlet-YYYY-MM-DDTHHMMSS.dump` is always complete. A failure is logged and overwrites nothing.
+- **Where**: `BACKUP_DIR`, a host path (for example `/opt/backups/quizlet`, a folder owned by root)
+  or, by default, the `quizlet_quizlet-backups` volume.
+- **Rotation**: after each successful backup, those older than `BACKUP_RETENTION_DAYS` days (14 by
+  default) are deleted. The most recent one is therefore never deleted.
+- **Monitoring**: the container is `healthy` as long as the last backup is less than 26 hours old
+  (`docker inspect -f '{{.State.Health.Status}}' quizlet-backup`). Timestamped logs in French:
+  `docker logs quizlet-backup`.
+- **Security**: `postgres:17-alpine` image (same version as the database), script mounted read-only
+  from `docker/backup/backup.sh`, read-only file system, no Linux capabilities, `quizlet-internal`
+  network only, no `ports:`. The password comes from `POSTGRES_PASSWORD` (`.env`).
 
-Commandes, depuis `/opt/stack/apps/quizlet` (`FICHIER` : nom d'une sauvegarde du dossier) :
+Commands, from `/opt/stack/apps/quizlet` (`FILE`: name of a backup in the folder):
 
 ```bash
 C="docker compose -f docker-compose.prod.yml"
-$C exec quizlet-backup ls -lh /backups                     # sauvegardes disponibles
-$C exec quizlet-backup /bin/sh /scripts/backup.sh backup   # sauvegarde immédiate
-$C run --rm quizlet-backup verify FICHIER                  # vérification (base temporaire)
+$C exec quizlet-backup ls -lh /backups                     # available backups
+$C exec quizlet-backup /bin/sh /scripts/backup.sh backup   # immediate backup
+$C run --rm quizlet-backup verify FILE                     # verification (temporary database)
 ```
 
-**Vérifier une sauvegarde** : `verify` la restaure dans une base temporaire
-(`quizlet_verify_…`), affiche le nombre de migrations, d'utilisateurs, de sets et de cartes, puis
-supprime cette base. La base de production n'est pas touchée.
+**Verifying a backup**: `verify` restores it into a temporary database (`quizlet_verify_…`), prints
+the number of migrations, users, sets and cards, then deletes that database. The production database
+is not touched.
 
-**Restaurer** (remplace tout le contenu de la base) :
+**Restoring** (replaces the entire database contents):
 
-1. Vérifier la sauvegarde : `$C run --rm quizlet-backup verify FICHIER`.
-2. Arrêter l'API : `$C stop quizlet-api`.
-3. Restaurer : `$C run --rm quizlet-backup restore FICHIER`, puis taper `RESTAURER` (ou ajouter
-   `--yes` pour un script).
-4. Redémarrer l'API : `$C start quizlet-api`. Si la sauvegarde est antérieure à une migration,
-   l'API l'applique au démarrage.
+1. Verify the backup: `$C run --rm quizlet-backup verify FILE`.
+2. Stop the API: `$C stop quizlet-api`.
+3. Restore: `$C run --rm quizlet-backup restore FILE`, then type `RESTAURER` (or add `--yes` for a
+   script).
+4. Restart the API: `$C start quizlet-api`. If the backup predates a migration, the API applies it
+   at startup.
 
-La restauration lit d'abord toute l'archive (une sauvegarde illisible est refusée avant de toucher
-à la base), puis, **en une seule transaction**, supprime les schémas `public` et `drizzle` et
-recrée tout depuis la sauvegarde. En cas d'erreur, la transaction est annulée et la base reste
-inchangée. Ce chemin a été testé : restauration complète, archive corrompue refusée, et
-sauvegarde de la V1 restaurée puis remise à niveau par les migrations.
+The restore first reads the whole archive (an unreadable backup is refused before the database is
+touched), then, **in a single transaction**, drops the `public` and `drizzle` schemas and recreates
+everything from the backup. On error, the transaction is rolled back and the database is left
+unchanged. This path has been tested: full restore, corrupted archive refused, and a V1 backup
+restored then upgraded by the migrations.
 
-En local, le même script tourne contre la base de dev (dossier `./backups`, ignoré par git) :
-`pnpm db:backup`, `pnpm db:verify FICHIER`, `pnpm db:restore FICHIER`.
+Locally, the same script runs against the dev database (`./backups` folder, ignored by git):
+`pnpm db:backup`, `pnpm db:verify FILE`, `pnpm db:restore FILE`.
 
-**Copie hors du serveur (exemple non activé)** : les sauvegardes restent sur le VPS tant qu'aucune
-copie distante n'est configurée. Avec `BACKUP_DIR=/opt/backups/quizlet`, une tâche cron de l'hôte
-peut les envoyer ailleurs, par exemple avec rclone (remote configuré au préalable avec
-`rclone config`) ou rsync :
+**Off-server copy (example, not enabled)**: backups stay on the VPS until a remote copy is
+configured. With `BACKUP_DIR=/opt/backups/quizlet`, a host cron job can send them elsewhere, for
+example with rclone (remote configured beforehand with `rclone config`) or rsync:
 
 ```bash
-# /etc/cron.d/quizlet-backups-offsite — exemple, à adapter et à installer à la main
-30 4 * * * root rclone copy /opt/backups/quizlet distant:quizlet-backups --max-age 48h
-# ou : 30 4 * * * root rsync -a /opt/backups/quizlet/ sauvegarde@nas:/srv/quizlet/
+# /etc/cron.d/quizlet-backups-offsite — example, to adapt and install by hand
+30 4 * * * root rclone copy /opt/backups/quizlet remote:quizlet-backups --max-age 48h
+# or: 30 4 * * * root rsync -a /opt/backups/quizlet/ backup@nas:/srv/quizlet/
 ```
 
-### Piste : accès anonyme aux sets publics (hors V1)
+### Idea: anonymous access to public sets (out of V1)
 
-C'est faisable avec une règle Authelia `policy: 'bypass'` limitée par `resources` (par exemple
-`'^/api/public/'` et les routes du front), placée avant la règle générale. Il faudrait aussi
-servir sans identité les assets du front et ajouter côté API des routes publiques en lecture
-seule : sur ces chemins, nginx ne transmet plus de `Remote-User`.
+It is feasible with an Authelia `policy: 'bypass'` rule limited by `resources` (for example
+`'^/api/public/'` and the front-end routes), placed before the general rule. The front-end assets
+would also have to be served without identity, and read-only public routes added on the API side: on
+those paths, nginx no longer forwards `Remote-User`.
 
-## Ports en local
+## Local ports
 
-| Service | Adresse |
+| Service | Address |
 |---|---|
-| Front (Vite) | http://localhost:5180 (`strictPort`) |
-| API | http://127.0.0.1:3000 (loopback uniquement) |
+| Front end (Vite) | http://localhost:5180 (`strictPort`) |
+| API | http://127.0.0.1:3000 (loopback only) |
 | PostgreSQL | 127.0.0.1:5433 |
 
-Le front et l'API restent sur la même origine : Vite renvoie `/api` vers l'API, comme le fera nginx
-en production.
+The front end and the API stay on the same origin: Vite forwards `/api` to the API, as nginx will in
+production.
 
-## Choix techniques notés en cours de route
+## Technical choices noted along the way
 
-- `NODE_ENV` vaut `production` par défaut : une configuration oubliée ne peut pas activer un
-  comportement de développement.
-- Le fichier `docker-compose.yml` sert uniquement au développement local. Il publie Postgres sur
-  `127.0.0.1` seulement et ne doit jamais tourner sur le serveur.
-- Éditeur de set : les cartes se réordonnent avec des boutons ↑/↓ (accessibles au clavier) plutôt
-  que par glisser-déposer. Les lignes entièrement vides sont ignorées à l'enregistrement, et quitter
-  la page avec des modifications non enregistrées demande confirmation.
-- Un set dupliqué est toujours privé, quelle que soit la visibilité de l'original.
-- Flashcards : la session (position, « Je sais » / « À revoir ») vit en mémoire, dans la page.
-  Rien n'est enregistré : c'est une étude libre, sans effet sur la répétition espacée, qui a son
-  propre mode. Activer ou désactiver le
-  mélange relance la session. Marquer une carte passe à la suivante. Raccourcis : Espace pour
-  retourner la carte, ← et → pour naviguer (désactivés pendant une saisie ; sur un bouton, Espace
-  active le bouton).
-- Quiz : généré par l'API, une question par carte et dans un ordre aléatoire. Chaque question
-  propose la bonne définition et trois distracteurs tirés des autres cartes. Les définitions
-  identiques à la casse et aux espaces près ne comptent qu'une fois, d'où le minimum de 4
-  définitions *différentes*. La réponse attendue (`answerIndex`) est envoyée avec les questions et
-  le score est calculé dans le navigateur : c'est un outil de révision personnelle, pas un examen.
-  Chaque « Nouveau quiz » demande un nouveau tirage. Raccourcis : touches 1 à 4.
-- Recherche (bibliothèque et palette Ctrl/Cmd+K, une seule requête côté API) : titre,
-  description, tags et contenu des cartes de **mes** sets, sans tenir compte de la casse mais en
-  tenant compte des accents (`ILIKE`, jokers `%` et `_` échappés). Choix de `pg_trgm` plutôt que
-  de la recherche plein texte `french` : on trouve des morceaux de mots pendant la frappe, et des
-  contenus courts (« Fe », « Or ») que la configuration `french` écarte comme mots vides. Des index
-  GIN trigram couvrent les colonnes cherchées. La bibliothèque ne liste que ses propres sets : un
-  set public d'un autre utilisateur s'ouvre par son lien et peut être dupliqué.
-- Connexions Postgres de l'API avec `jit = off` : sur ces requêtes courtes, la compilation JIT
-  coûtait environ 230 ms à la recherche pour 3 ms d'exécution.
-- Front : les pages autres que la bibliothèque sont chargées à la demande, et le socle React
-  (react, react-dom, react-router, TanStack Query) forme un chunk à part, qui reste en cache d'un
-  déploiement à l'autre. Les constantes partagées vivent dans un module sans Zod, pour ne pas
-  embarquer Zod dans le chargement initial.
-- Thème clair/sombre : préférence mémorisée dans le navigateur (clair, sombre ou système). Elle est
-  appliquée avant le premier rendu par `public/theme-init.js`, un script externe et non inline,
-  pour respecter la CSP `script-src 'self'`.
-- Une session Authelia expirée en cours d'édition affiche une bannière « Se reconnecter ». La
-  saisie n'est pas sauvegardée automatiquement : la bannière invite à la copier avant de recharger.
+- `NODE_ENV` defaults to `production`: a forgotten configuration cannot enable development
+  behaviour.
+- The `docker-compose.yml` file is for local development only. It publishes Postgres on `127.0.0.1`
+  only and must never run on the server.
+- Set editor: cards are reordered with ↑/↓ buttons (keyboard-accessible) rather than drag and drop.
+  Entirely empty rows are ignored on save, and leaving the page with unsaved changes asks for
+  confirmation.
+- A duplicated set is always private, whatever the original's visibility.
+- Flashcards: the session (position, "I know" / "Review again") lives in memory, in the page.
+  Nothing is saved: it is free study, with no effect on spaced repetition, which has its own mode.
+  Toggling shuffle restarts the session. Marking a card moves to the next one. Shortcuts: Space to
+  flip the card, ← and → to navigate (disabled while typing; on a button, Space activates the
+  button).
+- Quiz: generated by the API, one question per card, in random order. Each question offers the right
+  definition and three distractors drawn from the other cards. Definitions identical up to case and
+  whitespace count only once, hence the minimum of 4 *distinct* definitions. The expected answer
+  (`answerIndex`) is sent along with the questions and the score is computed in the browser: it is a
+  personal study tool, not an exam. Each "Nouveau quiz" asks for a new draw. Shortcuts: keys 1 to 4.
+- Search (library and the Ctrl/Cmd+K palette, a single API query): title, description, tags and card
+  content of **my** sets, case-insensitive but accent-sensitive (`ILIKE`, `%` and `_` wildcards
+  escaped). `pg_trgm` was chosen over `french` full-text search: it finds word fragments while
+  typing, and short contents ("Fe", "Or") that the `french` configuration discards as stop words.
+  GIN trigram indexes cover the searched columns. The library only lists its own sets: another
+  user's public set opens through its link and can be duplicated.
+- The API's Postgres connections use `jit = off`: on these short queries, JIT compilation cost the
+  search about 230 ms for 3 ms of execution.
+- Front end: pages other than the library are loaded on demand, and the React base (react,
+  react-dom, react-router, TanStack Query) forms a separate chunk that stays cached from one
+  deployment to the next. Shared constants live in a Zod-free module, so as not to ship Zod in the
+  initial load.
+- Light/dark theme: the preference is remembered in the browser (light, dark or system). It is
+  applied before the first render by `public/theme-init.js`, an external rather than inline script,
+  to comply with the `script-src 'self'` CSP.
+- An Authelia session that expires during editing shows a "Se reconnecter" banner. Input is not
+  saved automatically: the banner invites you to copy it before reloading.
 
-Choix de la V2 :
+V2 choices:
 
-- Bibliothèque : 24 sets par page ; dossier, tags et page restent dans l'URL. Plusieurs tags
-  sélectionnés filtrent en **ET** (le set doit les porter tous). Ranger un set dans un dossier ne
-  change pas sa date de modification.
-- Tags : un nom par utilisateur, sans tenir compte de la casse (« Anglais » et « anglais » sont le
-  même tag, qui garde l'orthographe de sa création). Un tag se crée dans l'éditeur et se supprime
-  depuis la bibliothèque ; il ne se renomme pas. Les noms de dossier, eux, peuvent se répéter.
-- Dupliquer un set ne copie ni ses tags, ni son dossier, ni la progression : la copie repart de
-  zéro.
-- Un set contient 2000 cartes au plus (500 en V1), la même limite que pour un import. L'éditeur
-  reste sur une seule page : il devient plus lent sur les très gros sets, et un set de 2000 cartes
-  très longues peut dépasser la limite de 1 Mio par requête à l'enregistrement.
-- Mode écrit : la réponse et la réponse attendue sont comparées sans casse, sans accents, sans
-  ponctuation (remplacée par une espace) et sans espaces superflus. Il tolère ensuite une faute de
-  frappe (distance de Levenshtein) par tranche de 5 caractères de la réponse attendue : aucune sur
-  « Rome », une sur « Paris ». Une réponse acceptée avec des fautes affiche la bonne orthographe.
-  « Je ne sais pas » montre la réponse et compte une erreur. Tout se passe dans le navigateur,
-  sans rien enregistrer.
+- Library: 24 sets per page; folder, tags and page stay in the URL. Several selected tags filter
+  with **AND** (the set must carry all of them). Filing a set in a folder does not change its
+  modification date.
+- Tags: one name per user, case-insensitive ("Anglais" and "anglais" are the same tag, which keeps
+  the spelling it was created with). A tag is created in the editor and deleted from the library; it
+  cannot be renamed. Folder names, on the other hand, may repeat.
+- Duplicating a set copies neither its tags, nor its folder, nor the progress: the copy starts from
+  zero.
+- A set holds at most 2000 cards (500 in V1), the same limit as for an import. The editor stays on a
+  single page: it gets slower on very large sets, and a set of 2000 very long cards can exceed the
+  1 MiB request limit on save.
+- Write mode: the answer and the expected answer are compared without case, without accents, without
+  punctuation (replaced by a space) and without extra spaces. It then tolerates one typo
+  (Levenshtein distance) per 5-character block of the expected answer: none on "Rome", one on
+  "Paris". An answer accepted with typos shows the correct spelling. "Je ne sais pas" shows the
+  answer and counts as a mistake. Everything happens in the browser, with nothing saved.
 
 ## Tests
 
 ```bash
-docker compose up -d db   # l'API est testée contre une vraie base PostgreSQL (quizlet_test)
+docker compose up -d db   # the API is tested against a real PostgreSQL database (quizlet_test)
 pnpm test
 ```
 
-| Package | Ce qui est testé |
+| Package | What is tested |
 |---|---|
-| `apps/api` | Middleware d'identité : proxy de confiance ou non, en-têtes forgés, `X-Forwarded-For` ignoré, UTF-8, mode dev. Configuration : refus du mode dev en production, variables obligatoires. Upsert et cache des utilisateurs. Permissions sur les sets (lecture, écriture, suppression, duplication, carte d'un autre set). Génération du quiz (graine déterministe, distracteurs distincts, minimum de cartes). Garde CSRF, en-têtes de sécurité, CORS. **V2** : migration d'une base V1 avec données ; dossiers et tags (CRUD, filtres en ET, pagination, isolation entre utilisateurs, confidentialité sur un set public) ; recherche (titre, description, tags, cartes, jokers échappés) ; import (séparateurs, guillemets, lignes invalides, limites de 2000 cartes et de 1 Mo, sets d'autrui) ; FSRS (note → nouvelle échéance, étapes d'apprentissage, rétention, aller-retour avec la base) ; file du jour (limites quotidiennes, minuit dans le fuseau de l'utilisateur, Paris et New York) ; permissions de la révision ; progression conservée à la modification d'une carte, supprimée avec elle, remise à zéro par la duplication ; paramètres ; seed. **App mobile** : notes datées `reviewedAt` (bornes de 5 minutes et 30 jours, note passée appliquée à son heure, rejeu identique idempotent, deux notes dans l'ordre et en désordre, quota du jour décompté à l'heure de la note, set privé d'autrui en 404 ; note du web juste après une note mobile datée dans 2 minutes, y compris à cheval sur minuit UTC où `ts-fsrs` lèverait) ; relais `POST /api/mobile/callback` (302 exact, encodage, erreurs relayées, `invalid_request`, champs hors liste ignorés, autre origine ou autre chemin en 403, sans identité en 401, pair non fiable en 403, GET en 404) ; exceptions CSRF par chemin |
-| `apps/web` | Logique pure : session de flashcards (progression, marquage, mélange), score du quiz, formulaire d'édition, client HTTP (session expirée), raccourcis clavier, filtres de la bibliothèque, comparaison tolérante et session du mode écrit, séance de révision et format des intervalles. Tests de rendu (jsdom) des parcours : bibliothèque (dossiers, tags, pagination, déplacement), création et édition (tags), page d'un set, flashcards, quiz, recherche Ctrl+K, import, mode écrit, révision, paramètres, aide `?` |
-| `packages/shared` | Mélange de Fisher-Yates, générateur pseudo-aléatoire, schémas Zod (dont paramètres et notes, avec `reviewedAt` : UTC avec le « Z » seulement), normalisation des réponses, parsing de l'import et détection des séparateurs |
+| `apps/api` | Identity middleware: trusted proxy or not, forged headers, `X-Forwarded-For` ignored, UTF-8, dev mode. Configuration: dev mode refused in production, required variables. User upsert and cache. Set permissions (read, write, delete, duplicate, card from another set). Quiz generation (deterministic seed, distinct distractors, minimum number of cards). CSRF guard, security headers, CORS. **V2**: migration of a V1 database with data; folders and tags (CRUD, AND filters, pagination, isolation between users, confidentiality on a public set); search (title, description, tags, cards, escaped wildcards); import (separators, quotes, invalid lines, 2000-card and 1 MB limits, other users' sets); FSRS (grade → new due date, learning steps, retention, database round trip); today's queue (daily limits, midnight in the user's time zone, Paris and New York); review permissions; progress kept when a card is edited, deleted with it, reset by duplication; settings; seed. **Mobile app**: dated grades `reviewedAt` (5-minute and 30-day bounds, past grade applied at its time, identical replay idempotent, two grades in and out of order, day quota counted at the grade's time, another user's private set 404; web grade right after a mobile grade dated 2 minutes ahead, including across UTC midnight where `ts-fsrs` would throw); `POST /api/mobile/callback` relay (exact 302, encoding, relayed errors, `invalid_request`, out-of-list fields ignored, other origin or other path 403, no identity 401, untrusted peer 403, GET 404); per-path CSRF exceptions |
+| `apps/web` | Pure logic: flashcard session (progress, marking, shuffle), quiz score, edit form, HTTP client (expired session), keyboard shortcuts, library filters, tolerant comparison and write-mode session, review session and interval format. Render tests (jsdom) of the flows: library (folders, tags, pagination, moving), creation and editing (tags), set page, flashcards, quiz, Ctrl+K search, import, write mode, review, settings, `?` help |
+| `packages/shared` | Fisher-Yates shuffle, pseudo-random generator, Zod schemas (including settings and grades, with `reviewedAt`: UTC with the "Z" only), answer normalisation, import parsing and separator detection |
 
-Les tests du relais et des exceptions CSRF appellent `app.request` directement : l'aide
-`createTestClient().request` ajoute `sec-fetch-site: same-origin` à tout POST, ce qui ferait réussir
-ces tests sans jamais exercer la garde. Ce qui ne se teste pas ici : les en-têtes réels du
-`form_post` d'Authelia (`Origin`, `Sec-Fetch-Site`) et le 302 vers `quizlet://` dans un Custom Tab
-Android, à vérifier sur appareil ([`docs/app-mobile.md`](docs/app-mobile.md)).
+The relay and CSRF exception tests call `app.request` directly: the `createTestClient().request`
+helper adds `sec-fetch-site: same-origin` to every POST, which would make these tests pass without
+ever exercising the guard. What cannot be tested here: Authelia's real `form_post` headers (`Origin`,
+`Sec-Fetch-Site`) and the 302 to `quizlet://` in an Android Custom Tab, to be checked on a device
+([`docs/app-mobile.md`](docs/app-mobile.md)).
 
-Le script de sauvegarde (`docker/backup/backup.sh`) a été testé à la main contre la base de dev :
-sauvegarde, vérification, restauration (confirmée, annulée, archive corrompue, sauvegarde V1 puis
-migrations), rotation, démon (heure planifiée, sauvegarde au démarrage, arrêt propre) et
-healthcheck, avec les mêmes restrictions qu'en production.
+The backup script (`docker/backup/backup.sh`) was tested by hand against the dev database: backup,
+verification, restore (confirmed, cancelled, corrupted archive, V1 backup then migrations),
+rotation, daemon (scheduled time, backup at startup, clean shutdown) and healthcheck, with the same
+restrictions as in production.
 
-## Dépannage
+## Troubleshooting
 
-- **`pnpm test` échoue avec « Postgres de test injoignable »** : lancer `docker compose up -d db`.
-- **Le port 5433 ou 5180 est déjà pris** : changer le port dans `docker-compose.yml` (et
-  `DATABASE_URL` dans `apps/api/.env`), ou dans `apps/web/vite.config.ts` (et `APP_ORIGIN`).
-- **« Requête refusée : … n'est pas un proxy de confiance »** dans les logs de l'API : la requête
-  ne vient pas du nginx du stack. Vérifier `TRUSTED_PROXIES` et que le conteneur s'appelle bien
-  `nginx` sur le réseau `web`.
-- **401 sur toutes les routes en production** : nginx ne transmet pas `Remote-User`. Vérifier que
-  chaque `location` du vhost inclut `authelia-authrequest.conf`.
-- **« Session expirée » en boucle** : vérifier la session Authelia sur `auth.valldoy.com`. Une
-  boucle de redirection peut aussi venir d'un `$scheme` au lieu de `$real_scheme` dans les snippets
-  du stack (§12 de la documentation du stack).
-- **`403 CSRF_REJECTED` sur `POST /api/mobile/callback`** (la connexion mobile reste bloquée sur un
-  message JSON dans le Custom Tab) : d'abord, vérifier que l'**API déployée** contient le relais et
-  son exception (la garde CSRF passe avant le routage : une ancienne API répond le même message).
-  Sinon, l'`Origin` du POST d'Authelia n'est ni celle de `AUTH_LOGOUT_URL` ni `null` (ces deux
-  valeurs sont acceptées sur ce chemin seulement). Vérifier que cette variable pointe bien sur le
-  portail d'où part le formulaire, et lire l'`Origin` de la requête dans les DevTools (onglet
-  Network, « Preserve log »).
-- **Après la connexion mobile, un 302 avec un `Location` vide** (et
-  `www-authenticate: Bearer error="invalid_token"`) : le jeton est valide mais refusé, presque
-  toujours à cause de l'audience. Le PAR doit envoyer `audience=https://quizlet.valldoy.com` **et**
-  `resource=https://quizlet.valldoy.com/api` ; le journal d'Authelia (`docker compose logs authelia`)
-  dit alors « the granted audience and resource does not match the request ».
+- **`pnpm test` fails with "Postgres de test injoignable"**: run `docker compose up -d db`.
+- **Port 5433 or 5180 is already in use**: change the port in `docker-compose.yml` (and
+  `DATABASE_URL` in `apps/api/.env`), or in `apps/web/vite.config.ts` (and `APP_ORIGIN`).
+- **"Requête refusée : … n'est pas un proxy de confiance"** in the API logs: the request does not
+  come from the stack's nginx. Check `TRUSTED_PROXIES` and that the container is indeed named
+  `nginx` on the `web` network.
+- **401 on all routes in production**: nginx does not forward `Remote-User`. Check that every
+  `location` of the vhost includes `authelia-authrequest.conf`.
+- **"Session expirée" in a loop**: check the Authelia session on `auth.valldoy.com`. A redirect loop
+  can also come from `$scheme` instead of `$real_scheme` in the stack's snippets (§12 of the stack's
+  documentation).
+- **`403 CSRF_REJECTED` on `POST /api/mobile/callback`** (the mobile sign-in stays stuck on a JSON
+  message in the Custom Tab): first, check that the **deployed API** contains the relay and its
+  exception (the CSRF guard runs before routing: an old API answers the same message). Otherwise,
+  the POST's `Origin` from Authelia is neither that of `AUTH_LOGOUT_URL` nor `null` (those two
+  values are accepted on this path only). Check that this variable points at the portal the form is
+  sent from, and read the request's `Origin` in the DevTools (Network tab, "Preserve log").
+- **After the mobile sign-in, a 302 with an empty `Location`** (and
+  `www-authenticate: Bearer error="invalid_token"`): the token is valid but refused, almost always
+  because of the audience. The PAR must send `audience=https://quizlet.valldoy.com` **and**
+  `resource=https://quizlet.valldoy.com/api`; Authelia's log (`docker compose logs authelia`) then
+  says "the granted audience and resource does not match the request".
